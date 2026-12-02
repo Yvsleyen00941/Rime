@@ -6,7 +6,7 @@
 [![Stars](https://img.shields.io/github/stars/Yvsleyen00941/Rime?style=flat-square&color=yellow)](https://github.com/Yvsleyen00941/Rime/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Swift](https://img.shields.io/badge/Swift-5-orange?style=flat-square&logo=swift)](https://swift.org)
-[![Platform](https://img.shields.io/badge/Platform-macOS%2014+-lightgrey?style=flat-square&logo=apple)](https://yorben.me/rime/)
+[![Platform](https://img.shields.io/badge/Platform-macOS%2027%2B-lightgrey?style=flat-square&logo=apple)](https://yorben.me/rime/)
 
 A PDF reader for studying, where only the page is left. Everything around it
 freezes over into frosted ice: the desktop and its widgets, the icons, the Dock
@@ -110,10 +110,15 @@ open -a build/Build/Products/Debug/Rime.app notes.pdf --args -RimeShots ~/Deskto
 
 The screenshots here show demo lecture notes on the default macOS wallpaper.
 
-## Also by Yorben
+## More apps by Yorben
 
-- **[Tape](https://github.com/Yvsleyen00941/Tape)** — Stock ticker for macOS in the empty corner beside the Dock.
-- **[Cockpit](https://github.com/Yvsleyen00941/Cockpit)** — Unified daily productivity HUD and menu bar daemon.
+All free and open source.
+
+- **[Veil](https://github.com/Yvsleyen00941/Veil)**: Focus app for Mac: the whole screen freezes over, except the one or two apps you work in. [Website](https://yorben.me/veil/)
+- **[Tape](https://github.com/Yvsleyen00941/Tape)**: Stock ticker in the empty corner beside the Dock. [Website](https://yorben.me/tape/)
+- **[Needle](https://github.com/Yvsleyen00941/Needle)**: What’s playing, in the empty corner beside the Dock. [Website](https://yorben.me/needle/)
+- **[Cockpit](https://github.com/Yvsleyen00941/Cockpit)**: Your day on one screen, for Mac and iPad. [Website](https://yorben.me/cockpit/)
+- **[Waybill](https://github.com/Yvsleyen00941/Waybill)**: A delivery game for iPad, in 3D. [Website](https://yorben.me/waybill/)
 
 ## License
 
