@@ -12,6 +12,9 @@ A PDF reader for studying, where only the page is left. Everything around it
 freezes over into frosted ice: the desktop and its widgets, the icons, the Dock
 and the menu bar.
 
+> [!TIP]
+> **Studying for exams?** Pair Rime with [Hup](https://yorben.me/hup/), free for Mac and Windows: open TikTok or Shorts while you should be reading, and a little guy climbs up your browser and smashes the tab shut.
+
 ![A page of lecture notes on frosted ice, with Rime's glass controls below it](docs/reading.webp)
 
 ## What it does
