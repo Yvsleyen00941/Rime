@@ -8,7 +8,7 @@
 [![Swift](https://img.shields.io/badge/Swift-5-orange?style=flat-square&logo=swift)](https://swift.org)
 [![Platform](https://img.shields.io/badge/Platform-macOS%2027%2B-lightgrey?style=flat-square&logo=apple)](https://yorben.me/rime/)
 
-A PDF reader for studying, where only the page is left. Everything around it
+**Rime is a free, open-source PDF reader for Mac, made for studying.** Only the page is left. Everything around it
 freezes over into frosted ice: the desktop and its widgets, the icons, the Dock
 and the menu bar.
 
@@ -112,6 +112,12 @@ open -a build/Build/Products/Debug/Rime.app notes.pdf --args -RimeShots ~/Deskto
 ```
 
 The screenshots here show demo lecture notes on the default macOS wallpaper.
+
+## Guides
+
+- [How to read PDFs on a Mac without distractions](https://yorben.me/guides/distraction-free-pdf-reader-mac/)
+- [The best free PDF readers for Mac, for studying](https://yorben.me/guides/best-free-pdf-readers-mac/)
+- [11 free Mac apps for students](https://yorben.me/guides/free-mac-apps-students/)
 
 ## More apps by Yorben
 
