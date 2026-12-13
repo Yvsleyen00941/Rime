@@ -5,6 +5,8 @@ import SwiftUI
 /// PDFKit's view with Rime's markup tools. Pinch and smart zoom come from PDFKit's own scroll view.
 final class RimePDFView: PDFView {
     weak var reader: ReaderModel?
+    /// The file this view edits. With two PDFs on screen, each view's markup goes into its own file's undo history.
+    weak var file: NSDocument?
 
     private var didFit = false
     private var drag: (annotation: PDFAnnotation, page: PDFPage, kind: ShapeKind, start: CGPoint)?
@@ -12,6 +14,11 @@ final class RimePDFView: PDFView {
     private var noteSession: NoteSession?
 
     var isEditingNote: Bool { notePopover?.isShown == true }
+
+    /// Called when a selection is finished with the plain Select tool, or with nil when there's none any more.
+    var selectionSettled: (PDFSelection?) -> Void = { _ in }
+    /// How much of this view an answer covers at the bottom.
+    var coveredAtFoot: CGFloat = 0
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -31,15 +38,20 @@ final class RimePDFView: PDFView {
 
     // MARK: Zoom
 
+    var fitScale: CGFloat { fitScale(for: bounds.size) }
+
     /// The whole page on screen, but never wider than most of it, so landscape slides stay comfortable too.
-    var fitScale: CGFloat {
+    func fitScale(for viewSize: NSSize) -> CGFloat {
         guard let page = currentPage ?? document?.page(at: 0) else { return 1 }
         var size = page.bounds(for: displayBox).size
         if page.rotation % 180 != 0 { size = CGSize(width: size.height, height: size.width) }
-        let height = bounds.height - pageBreakMargins.top - pageBreakMargins.bottom - 10
-        let width = bounds.width * 0.86
+        let height = viewSize.height - pageBreakMargins.top - pageBreakMargins.bottom - 10
+        let width = viewSize.width * 0.86
         return min(max(min(height / size.height, width / size.width), minScaleFactor), maxScaleFactor)
     }
+
+    /// Showing the whole page, as it does until you zoom. A view that hasn't been laid out yet fits on its first layout.
+    var isFitted: Bool { !didFit || abs(scaleFactor / max(fitScale, 0.01) - 1) < 0.01 }
 
     override func layout() {
         super.layout()
@@ -62,7 +74,14 @@ final class RimePDFView: PDFView {
         documentView?.layer?.backgroundColor = .clear
     }
 
-    private func scrollToTop() {
+    /// Still at the start of the document, as it opens.
+    var isAtTop: Bool {
+        guard let documentView, let clip = documentView.enclosingScrollView?.contentView else { return true }
+        let top = documentView.isFlipped ? 0 : documentView.bounds.height - clip.bounds.height
+        return abs(clip.bounds.minY - max(top, 0)) < 2
+    }
+
+    func scrollToTop() {
         guard let documentView, let clip = documentView.enclosingScrollView?.contentView else { return }
         let top = documentView.isFlipped ? 0 : documentView.bounds.height - clip.bounds.height
         clip.scroll(to: NSPoint(x: clip.bounds.minX, y: max(top, 0)))
@@ -119,7 +138,7 @@ final class RimePDFView: PDFView {
             Markup.reshape(shape, kind: reader.shape, from: point, to: point, square: false)
             page.addAnnotation(shape)
             drag = (shape, page, reader.shape, point)
-        case .select, .highlight, .underline:
+        case .select, .highlight, .underline, .pen, .eraser:
             super.mouseDown(with: event)
             // PDFKit may track the whole drag inside mouseDown; if the button is already up, the selection is final.
             if NSEvent.pressedMouseButtons & 1 == 0 { applyToolToSelection() }
@@ -159,7 +178,8 @@ final class RimePDFView: PDFView {
     /// With Highlight or Underline chosen, selected text gets marked as soon as the selection is made.
     func applyToolToSelection() {
         guard let reader, let selection = currentSelection,
-              !(selection.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+              !(selection.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return selectionSettled(nil) }
+        if reader.tool == .select { return selectionSettled(selection) }
         let type: PDFAnnotationSubtype
         switch reader.tool {
         case .highlight: type = .highlight
@@ -176,6 +196,59 @@ final class RimePDFView: PDFView {
         let point = convert(convert(event.locationInWindow, from: nil), to: page)
         let box = page.bounds(for: .mediaBox)
         return CGPoint(x: min(max(point.x, box.minX), box.maxX), y: min(max(point.y, box.minY), box.maxY))
+    }
+
+    // MARK: Places answers belong to
+
+    /// Where the reader is looking: about a third down the screen.
+    var readingAnchor: Anchor {
+        let spot = NSPoint(x: bounds.midX, y: isFlipped ? bounds.height * 0.3 : bounds.height * 0.7)
+        guard let page = page(for: spot, nearest: true), let document else { return Anchor(page: 0, top: 0) }
+        let box = page.bounds(for: displayBox)
+        return Anchor(page: document.index(for: page), top: min(max(convert(spot, to: page).y, box.minY), box.maxY))
+    }
+
+    /// How far below the top of this view the anchor is. Nil if its page is gone.
+    func distanceFromTop(_ anchor: Anchor) -> CGFloat? {
+        guard let page = document?.page(at: anchor.page) else { return nil }
+        let point = convert(NSPoint(x: page.bounds(for: displayBox).midX, y: anchor.top), from: page)
+        return isFlipped ? point.y : bounds.height - point.y
+    }
+
+    func shows(_ anchor: Anchor) -> Bool {
+        distanceFromTop(anchor).map { $0 > 10 && $0 < bounds.height - 30 } ?? false
+    }
+
+    /// Scrolls just enough to have the anchor comfortably in view, above whatever covers the foot of the page.
+    func reveal(_ anchor: Anchor) {
+        let open = bounds.height - coveredAtFoot
+        guard let top = distanceFromTop(anchor), top < 40 || top > open - 50,
+              let documentView, let scrollView = documentView.enclosingScrollView else { return }
+        let clip = scrollView.contentView
+        // PDFKit scrolls in the page's own units, which zooming in makes bigger than points on screen.
+        let inPages = { (fromTop: CGFloat) in
+            clip.convert(NSPoint(x: 0, y: self.isFlipped ? fromTop : self.bounds.height - fromTop), from: self).y
+        }
+        var target = clip.bounds
+        target.origin.y += inPages(top) - inPages(open * 0.4)
+        let origin = clip.constrainBoundsRect(target).origin
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.45
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.32, 0.72, 0, 1)
+            clip.animator().setBoundsOrigin(origin)
+        }, completionHandler: {
+            MainActor.assumeIsolated { scrollView.reflectScrolledClipView(clip) }
+        })
+    }
+
+    /// Colours the lines an answer rests on. Only on screen: nothing is added to the file.
+    func tint(_ lines: PDFSelection?) {
+        guard let lines = lines?.copy() as? PDFSelection else {
+            highlightedSelections = nil
+            return
+        }
+        lines.color = NSColor(srgbRed: 0.80, green: 0.90, blue: 0.98, alpha: 1)
+        highlightedSelections = [lines]
     }
 
     // MARK: Editing annotations, with undo
@@ -205,6 +278,8 @@ final class RimePDFView: PDFView {
         annotationsChanged(on: page)
         registerUndo("Edit Note") { $0.setNoteText(note, on: page, to: previous) }
     }
+
+    override var undoManager: UndoManager? { file?.undoManager ?? super.undoManager }
 
     private func registerUndo(_ name: String, _ handler: @escaping (RimePDFView) -> Void) {
         undoManager?.registerUndo(withTarget: self, handler: handler)

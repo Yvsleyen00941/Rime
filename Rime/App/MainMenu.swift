@@ -63,6 +63,7 @@ enum MainMenu {
         let recent = NSMenu()
         recent.delegate = recents
         menu.addItem(submenu("Open Recent", recent))
+        menu.addItem(item("Open Beside…", #selector(ReaderWindowController.openBeside(_:)), "o", [.command, .option]))
         menu.addItem(.separator())
         menu.addItem(item("Close", #selector(NSWindow.performClose(_:)), "w"))
         menu.addItem(item("Save", #selector(NSDocument.save(_:)), "s"))
@@ -76,7 +77,9 @@ enum MainMenu {
         menu.addItem(item("Undo", Selector(("undo:")), "z"))
         menu.addItem(item("Redo", Selector(("redo:")), "z", [.command, .shift]))
         menu.addItem(.separator())
+        menu.addItem(item("Cut", #selector(NSText.cut(_:)), "x"))
         menu.addItem(item("Copy", #selector(NSText.copy(_:)), "c"))
+        menu.addItem(item("Paste", #selector(NSText.paste(_:)), "v"))
         menu.addItem(item("Select All", #selector(NSText.selectAll(_:)), "a"))
         return menu
     }
@@ -97,6 +100,8 @@ enum MainMenu {
 
     private static func toolsMenu() -> NSMenu {
         let menu = NSMenu()
+        menu.addItem(item("Ask…", #selector(ReaderWindowController.ask(_:)), "k"))
+        menu.addItem(.separator())
         let choose = #selector(ReaderWindowController.chooseTool(_:))
         menu.addItem(item("Select Text", choose, tag: Tool.select.rawValue))
         menu.addItem(item("Highlight", choose, "h", [.command, .control], tag: Tool.highlight.rawValue))

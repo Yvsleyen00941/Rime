@@ -13,6 +13,9 @@ final class IceWindow: NSWindow {
         animationBehavior = .none
         tabbingMode = .disallowed
         collectionBehavior = [.fullScreenNone, .managed]
+        #if DEBUG
+        if Shots.isChecking { level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopWindow)) - 1) }
+        #endif
     }
 
     override var canBecomeKey: Bool { true }
@@ -22,7 +25,7 @@ final class IceWindow: NSWindow {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 
     override func performClose(_ sender: Any?) {
-        (windowController as? ReaderWindowController)?.closeWithMelt()
+        (windowController as? ReaderWindowController)?.closeCommand()
     }
 
     // There's no title bar to minimise; stepping out of the way is the closest match.

@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Launch
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        _ = RimeDocumentController()   // the first document controller made becomes the shared one
         UserDefaults.standard.register(defaults: [Preferences.barsKey: BarsWhileReading.hide.rawValue])
         NSApp.mainMenu = MainMenu.build()
     }
@@ -37,6 +38,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #if DEBUG
         Shots.runIfAsked()
+        Shots.runSplitCheckIfAsked()
+        AskCheck.runIfAsked()
         #endif
     }
 

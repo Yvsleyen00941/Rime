@@ -5,7 +5,11 @@ import UniformTypeIdentifiers
 /// A PDF on disk. Markup is written back into the file, autosaved in place the way Preview does it.
 @objc(ReaderDocument)
 final class ReaderDocument: NSDocument {
+    /// Posted after the file was read again from disk, for the panes showing it.
+    static let didReload = Notification.Name("ReaderDocumentDidReload")
+
     private(set) var pdf = PDFDocument()
+    private var closeDecisionHandler: ((Bool) -> Void)?
 
     override class var autosavesInPlace: Bool { true }
 
@@ -19,7 +23,7 @@ final class ReaderDocument: NSDocument {
             ])
         }
         self.pdf = pdf
-        (windowControllers.first as? ReaderWindowController)?.documentDidReload(pdf)
+        NotificationCenter.default.post(name: Self.didReload, object: self)
     }
 
     override func write(to url: URL, ofType typeName: String) throws {
@@ -30,25 +34,49 @@ final class ReaderDocument: NSDocument {
         addWindowController(ReaderWindowController(document: self))
     }
 
+    /// A PDF read beside another one lives in that one's window and has no window of its own.
+    override func showWindows() {
+        if windowControllers.isEmpty, let host = ReaderWindowController.showing(self) {
+            host.present(animated: true)
+        } else {
+            super.showWindows()
+        }
+    }
+
     // MARK: Closing
 
     func closeAfterSaving() {
+        prepareToClose { [weak self] shouldClose in
+            if shouldClose { self?.close() }
+        }
+    }
+
+    /// Saves if needed, then says whether the document may close.
+    func prepareToClose(_ decision: @escaping (Bool) -> Void) {
+        closeDecisionHandler = decision
         canClose(withDelegate: self, shouldClose: #selector(closeDecision(_:shouldClose:contextInfo:)), contextInfo: nil)
     }
 
     @objc private func closeDecision(_ document: NSDocument, shouldClose: Bool, contextInfo: UnsafeMutableRawPointer?) {
-        if shouldClose { close() }
+        let handler = closeDecisionHandler
+        closeDecisionHandler = nil
+        handler?(shouldClose)
     }
 
     // MARK: Export
 
     @IBAction func exportDocument(_ sender: Any?) {
+        export(page: ReaderWindowController.showing(self)?.panes.first { $0.document === self }?.pdfView.currentPage)
+    }
+
+    /// Exports the whole PDF, or `page` as an image.
+    func export(page: PDFPage?) {
         let panel = NSSavePanel()
         let options = ExportOptions(panel: panel, baseName: (displayName as NSString).deletingPathExtension)
         panel.title = "Export"
         panel.accessoryView = options
         panel.canCreateDirectories = true
-        let page = (windowControllers.first as? ReaderWindowController)?.pdfView.currentPage ?? pdf.page(at: 0)
+        let page = page ?? pdf.page(at: 0)
         panel.begin { [weak self] response in
             MainActor.assumeIsolated {
                 guard let self, response == .OK, let url = panel.url else { return }

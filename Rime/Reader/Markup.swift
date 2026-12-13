@@ -1,8 +1,15 @@
+#if os(macOS)
 import AppKit
+typealias PlatformColor = NSColor
+#else
+import UIKit
+typealias PlatformColor = UIColor
+#endif
 import PDFKit
 
 enum Tool: Int {
-    case select, highlight, underline, note, shape
+    // The pen and eraser are the iPad's; new cases go at the end, since menus store the raw values.
+    case select, highlight, underline, note, shape, pen, eraser
 
     var usesColor: Bool { self != .select }
 }
@@ -37,17 +44,23 @@ enum MarkupColor: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
 
-    var color: NSColor {
-        switch self {
-        case .yellow: NSColor(srgbRed: 1.00, green: 0.86, blue: 0.24, alpha: 1)
-        case .green: NSColor(srgbRed: 0.47, green: 0.85, blue: 0.43, alpha: 1)
-        case .blue: NSColor(srgbRed: 0.40, green: 0.69, blue: 1.00, alpha: 1)
-        case .pink: NSColor(srgbRed: 1.00, green: 0.52, blue: 0.72, alpha: 1)
-        case .purple: NSColor(srgbRed: 0.73, green: 0.55, blue: 0.98, alpha: 1)
-        case .red: NSColor(srgbRed: 0.94, green: 0.27, blue: 0.23, alpha: 1)
+    var color: PlatformColor {
+        let (red, green, blue): (CGFloat, CGFloat, CGFloat) = switch self {
+        case .yellow: (1.00, 0.86, 0.24)
+        case .green: (0.47, 0.85, 0.43)
+        case .blue: (0.40, 0.69, 1.00)
+        case .pink: (1.00, 0.52, 0.72)
+        case .purple: (0.73, 0.55, 0.98)
+        case .red: (0.94, 0.27, 0.23)
         }
+        #if os(macOS)
+        return NSColor(srgbRed: red, green: green, blue: blue, alpha: 1)
+        #else
+        return UIColor(red: red, green: green, blue: blue, alpha: 1)
+        #endif
     }
 
+    #if os(macOS)
     var swatch: NSImage {
         let color = color
         return NSImage(size: NSSize(width: 12, height: 12), flipped: false) { rect in
@@ -56,6 +69,7 @@ enum MarkupColor: String, CaseIterable, Identifiable {
             return true
         }
     }
+    #endif
 }
 
 /// Builds the annotations Rime writes into the PDF, in the standard forms other PDF apps understand.
@@ -74,7 +88,7 @@ enum Markup {
     }
 
     /// One annotation per line of the selection, so highlights hug the text like a marker.
-    static func textMarkup(_ type: PDFAnnotationSubtype, over selection: PDFSelection, color: NSColor) -> [(PDFAnnotation, PDFPage)] {
+    static func textMarkup(_ type: PDFAnnotationSubtype, over selection: PDFSelection, color: PlatformColor) -> [(PDFAnnotation, PDFPage)] {
         var items: [(PDFAnnotation, PDFPage)] = []
         for line in selection.selectionsByLine() {
             for page in line.pages {
@@ -83,8 +97,8 @@ enum Markup {
                 let annotation = PDFAnnotation(bounds: bounds, forType: type, withProperties: nil)
                 annotation.color = color
                 annotation.quadrilateralPoints = [
-                    NSValue(point: NSPoint(x: 0, y: bounds.height)), NSValue(point: NSPoint(x: bounds.width, y: bounds.height)),
-                    NSValue(point: NSPoint(x: 0, y: 0)), NSValue(point: NSPoint(x: bounds.width, y: 0)),
+                    point(0, bounds.height), point(bounds.width, bounds.height),
+                    point(0, 0), point(bounds.width, 0),
                 ]
                 items.append((annotation, page))
             }
@@ -97,6 +111,14 @@ enum Markup {
             }
         }
         return items
+    }
+
+    private static func point(_ x: CGFloat, _ y: CGFloat) -> NSValue {
+        #if os(macOS)
+        NSValue(point: NSPoint(x: x, y: y))
+        #else
+        NSValue(cgPoint: CGPoint(x: x, y: y))
+        #endif
     }
 
     /// The annotation plus any lines that were marked together with it.
@@ -115,7 +137,7 @@ enum Markup {
         return items.isEmpty ? [(annotation, page)] : items
     }
 
-    static func note(at point: CGPoint, color: NSColor) -> PDFAnnotation {
+    static func note(at point: CGPoint, color: PlatformColor) -> PDFAnnotation {
         let size: CGFloat = 22
         let note = PDFAnnotation(bounds: CGRect(x: point.x - size / 2, y: point.y - size / 2, width: size, height: size), forType: .text, withProperties: nil)
         note.iconType = .note
@@ -124,7 +146,7 @@ enum Markup {
         return note
     }
 
-    static func shape(_ kind: ShapeKind, color: NSColor) -> PDFAnnotation {
+    static func shape(_ kind: ShapeKind, color: PlatformColor) -> PDFAnnotation {
         let type: PDFAnnotationSubtype = switch kind {
         case .rectangle: .square
         case .oval: .circle

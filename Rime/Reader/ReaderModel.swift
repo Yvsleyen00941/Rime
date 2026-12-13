@@ -6,6 +6,7 @@ import Observation
 final class ReaderModel {
     enum Command {
         case zoomIn, zoomOut, zoomToFit, export
+        case openBeside, close, ask
         case tool(Tool)
         case shape(ShapeKind)
         case color(MarkupColor)
@@ -18,6 +19,8 @@ final class ReaderModel {
     var shape: ShapeKind = .rectangle
     var colors: [Tool: MarkupColor] = [.highlight: .yellow, .underline: .red, .note: .yellow, .shape: .red]
     var hoveringControls = false
+    /// Two PDFs share the screen: the controls offer to close this one instead of opening another beside it.
+    var isSplit = false
 
     @ObservationIgnored var perform: (Command) -> Void = { _ in }
 
