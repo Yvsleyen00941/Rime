@@ -21,6 +21,10 @@ final class FrostRenderer: @unchecked Sendable {
         let key: Key
         let frost: CGImage
         let frames: FreezeFrames
+        /// A strip of the same frost for the controls, evened out so their text is always readable.
+        let slab: CGImage
+        /// How much veil text written straight on the frost needs behind it.
+        let haze: Double
     }
 
     private let context = CIContext(options: [.cacheIntermediates: false])
@@ -53,7 +57,12 @@ final class FrostRenderer: @unchecked Sendable {
         waiting[key] = [completion]
         let photo = Preferences.photoURL
         queue.async {
-            let surface = Surface(key: key, frost: self.renderFrost(key, photo: photo), frames: FreezeFrames(size: size))
+            let frosted = self.frosted(key, photo: photo)
+            let surface = Surface(
+                key: key, frost: self.renderFrost(frosted, key), frames: FreezeFrames(size: size),
+                slab: self.render(IceCut.slab(from: frosted, dark: key.dark, in: self.context), at: IceCut.slabSize, grain: 0.05),
+                haze: IceCut.veilNeeded(on: frosted, dark: key.dark, in: self.context)
+            )
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     if self.cache.count > 3 { self.cache.removeAll() }
@@ -80,13 +89,14 @@ final class FrostRenderer: @unchecked Sendable {
         let photo = Preferences.photoURL
         return await withCheckedContinuation { continuation in
             queue.async {
-                let image = self.renderFrost(key, photo: photo)
+                let image = self.renderFrost(self.frosted(key, photo: photo), key)
                 continuation.resume(returning: UIImage(cgImage: image, scale: scale, orientation: .up))
             }
         }
     }
 
-    private func renderFrost(_ key: Key, photo: URL) -> CGImage {
+    /// The backdrop, blurred and veiled, at quarter resolution.
+    private func frosted(_ key: Key, photo: URL) -> CIImage {
         let full = CGRect(x: 0, y: 0, width: key.pixelWidth, height: key.pixelHeight)
         // Blur at quarter resolution: frost is soft anyway, and it keeps the render instant.
         let small = CGRect(x: 0, y: 0, width: max((full.width / 4).rounded(), 1), height: max((full.height / 4).rounded(), 1))
@@ -103,15 +113,21 @@ final class FrostRenderer: @unchecked Sendable {
         let veil = key.dark
             ? CIColor(red: 0.08, green: 0.085, blue: 0.10, alpha: veilAlpha)
             : CIColor(red: 1, green: 1, blue: 1, alpha: veilAlpha)
-        let frosted = CIImage(color: veil).cropped(to: small).composited(over: vivid.outputImage!)
+        return CIImage(color: veil).cropped(to: small).composited(over: vivid.outputImage!)
+    }
 
-        let upscaled = frosted
-            .transformed(by: CGAffineTransform(scaleX: full.width / small.width, y: full.height / small.height))
+    private func renderFrost(_ frosted: CIImage, _ key: Key) -> CGImage {
+        render(frosted, at: CGSize(width: key.pixelWidth, height: key.pixelHeight), grain: key.dark ? 0.09 : 0.11)
+    }
+
+    private func render(_ image: CIImage, at size: CGSize, grain amount: Float) -> CGImage {
+        let rect = CGRect(origin: .zero, size: size)
+        let upscaled = image
+            .transformed(by: CGAffineTransform(scaleX: size.width / image.extent.width, y: size.height / image.extent.height))
             .clampedToExtent()
-            .cropped(to: full)
-        let finished = grain(upscaled, in: full, amount: key.dark ? 0.09 : 0.11)
+            .cropped(to: rect)
         let space = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
-        return context.createCGImage(finished, from: full, format: .RGBA8, colorSpace: space)!
+        return context.createCGImage(grain(upscaled, in: rect, amount: amount), from: rect, format: .RGBA8, colorSpace: space)!
     }
 
     /// A photo, filling the window the way a Home Screen wallpaper does.

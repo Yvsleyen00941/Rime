@@ -1,4 +1,9 @@
+#if os(macOS)
 import AppKit
+#else
+import PencilKit
+import UIKit
+#endif
 import PDFKit
 
 /// Gets a PDF ready for a question, and finds the lines an answer is based on.
@@ -15,6 +20,10 @@ final class PDFReading {
 
     let pdf: PDFDocument
     private var texts: [String]?
+    #if !os(macOS)
+    /// What's written on a page with the pen. While a PDF is open that lives on a canvas over the page, not in the PDF.
+    var ink: (PDFPage) -> PKDrawing? = { _ in nil }
+    #endif
 
     init(_ pdf: PDFDocument) {
         self.pdf = pdf
@@ -89,9 +98,13 @@ final class PDFReading {
         if page.rotation % 180 != 0 { size = CGSize(width: size.height, height: size.width) }
         guard size.width > 0, size.height > 0 else { return nil }
         let scale = 1500 / max(size.width, size.height)
+        #if os(macOS)
         let image = page.thumbnail(of: CGSize(width: size.width * scale, height: size.height * scale), for: .cropBox)
         return image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?
             .representation(using: .jpeg, properties: [.compressionFactor: 0.72])
+        #else
+        return Export.picture(of: page, ink: ink(page), scale: scale).jpegData(compressionQuality: 0.72)
+        #endif
     }
 
     /// Grows outwards from `page`, as far as the limit allows.

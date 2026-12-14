@@ -23,8 +23,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yorben.Rime
         PRODUCT_NAME: Rime
-        MARKETING_VERSION: "1.1"
-        CURRENT_PROJECT_VERSION: "2"
+        MARKETING_VERSION: "1.1.1"
+        CURRENT_PROJECT_VERSION: "3"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
     info:
@@ -46,23 +46,29 @@ targets:
               - com.adobe.pdf
             NSDocumentClass: ReaderDocument
 
-  # The iPad app. It shares the freeze masks and the markup model with the Mac app;
-  # everything that touches the screen is its own, in UIKit and SwiftUI.
+  # The iPad app. It shares the ice, the markup model and asking questions with the Mac app;
+  # everything else that touches the screen is its own, in UIKit and SwiftUI.
   Rime iPad:
     type: application
     platform: iOS
     sources:
       - path: RimePad
       - path: Rime/Ice/FreezeFrames.swift
+      - path: Rime/Ice/Ice.swift
+      - path: Rime/Ice/IceCut.swift
       - path: Rime/Reader/Markup.swift
+      - path: Rime/Ask
+        excludes:
+          - AskLayer.swift
+          - AskCheck.swift
     scheme: {}
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yorben.Rime
         PRODUCT_NAME: Rime
         PRODUCT_MODULE_NAME: RimePad
-        MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.1.1"
+        CURRENT_PROJECT_VERSION: "3"
         TARGETED_DEVICE_FAMILY: "2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO

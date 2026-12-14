@@ -60,6 +60,8 @@ struct SettingsView: View {
                 } footer: {
                     Text(bars.explanation)
                 }
+
+                GeminiKeySection()
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -83,6 +85,47 @@ struct SettingsView: View {
                 photoFailed = true
             }
             pickedPhoto = nil
+        }
+    }
+}
+
+/// The key for asking questions: paste it once, and it stays in the Keychain.
+private struct GeminiKeySection: View {
+    @State private var hasKey = GeminiKey.exists
+    @State private var key = ""
+    @State private var saver = KeySaver()
+
+    var body: some View {
+        Section {
+            if hasKey {
+                LabeledContent("Gemini key", value: "Saved in your Keychain")
+                Button("Remove Key", role: .destructive) { GeminiKey.remove() }
+            } else {
+                HStack {
+                    SecureField("Gemini key", text: $key, prompt: Text("Paste your Gemini key"))
+                        .submitLabel(.done)
+                        .onSubmit(save)
+                    if saver.isChecking {
+                        ProgressView()
+                    } else if !key.isEmpty {
+                        Button("Save", action: save)
+                    }
+                }
+                if let problem = saver.problem { Text(problem).foregroundStyle(.red) }
+                Link("Get a Free Key", destination: GeminiKey.page)
+            }
+        } header: {
+            Text("Asking Questions")
+        } footer: {
+            Text("Tap the snowflake to ask about a PDF, or select text and choose Explain. Rime asks Google’s Gemini with your own key, so your question, the PDF’s text and a picture of the page go to Google. Nothing is sent until you ask.")
+        }
+        .onChange(of: key) { saver.problem = nil }
+        .onReceive(NotificationCenter.default.publisher(for: GeminiKey.didChange)) { _ in hasKey = GeminiKey.exists }
+    }
+
+    private func save() {
+        Task {
+            if await saver.save(key) { key = "" }
         }
     }
 }

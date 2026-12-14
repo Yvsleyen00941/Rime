@@ -26,6 +26,14 @@ final class RimePDFView: PDFView {
     var onPagesChanged: () -> Void = {}
     /// Something was written or rubbed out.
     var onInkChanged: () -> Void = {}
+    /// Asked first what a tap means; true if it was only meant to put the keyboard away.
+    var takesTap: () -> Bool = { false }
+    /// What can be asked about selected text, for the menu beside it.
+    var questions: (PDFSelection) -> [UIMenuElement] = { _ in [] }
+    /// How much of this view an answer covers at the bottom.
+    var coveredAtFoot: CGFloat = 0
+    /// The lines an open answer rests on.
+    private var tinted: PDFSelection?
 
     private let markupPan = MarkupPanGestureRecognizer()
     let inkLayer = InkLayer()
@@ -146,6 +154,8 @@ final class RimePDFView: PDFView {
         fittedScale = scaleFactor
     }
 
+    var pageScroller: UIScrollView? { scrollView }
+
     private var scrollView: UIScrollView? {
         if let found = documentView?.superview as? UIScrollView { return found }
         return subviews.lazy.compactMap { $0 as? UIScrollView }.first
@@ -208,7 +218,7 @@ final class RimePDFView: PDFView {
         scrollView?.panGestureRecognizer.minimumNumberOfTouches = fingersMark ? 2 : 1
         // With the pen out, Apple Pencil only ever writes; fingers scroll.
         scrollView?.panGestureRecognizer.allowedTouchTypes = tool.inks ? Self.touchTypes([.direct, .indirectPointer]) : Self.allTouchTypes
-        if tool.marks { highlightedSelections = nil }
+        if tool.marks { showTint() }
         inkLayer.color = reader?.ink.color ?? InkColor.black.color
         inkLayer.tool = tool
         inkLayer.applyTool()
@@ -286,14 +296,14 @@ final class RimePDFView: PDFView {
             selection.color = reader.color.color.withAlphaComponent(reader.tool == .highlight ? 0.5 : 0.3)
             highlightedSelections = [selection]
         } else {
-            highlightedSelections = nil
+            showTint()
         }
     }
 
     private func finishMarking() {
         defer {
             marking = nil
-            highlightedSelections = nil
+            showTint()
         }
         guard let reader, let selection = marking?.selection,
               !(selection.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
@@ -336,7 +346,7 @@ final class RimePDFView: PDFView {
         if let drag { drag.page.removeAnnotation(drag.annotation) }
         drag = nil
         marking = nil
-        highlightedSelections = nil
+        showTint()
     }
 
     private func clamped(_ point: CGPoint, on page: PDFPage) -> CGPoint {
@@ -360,10 +370,65 @@ final class RimePDFView: PDFView {
         clearSelection()
     }
 
+    // MARK: Places answers belong to
+
+    /// Where the reader is looking: about a third down the screen.
+    var readingAnchor: Anchor {
+        let spot = CGPoint(x: bounds.midX, y: bounds.height * 0.3)
+        guard let page = page(for: spot, nearest: true), let document else { return Anchor(page: 0, top: 0) }
+        let box = page.bounds(for: displayBox)
+        return Anchor(page: document.index(for: page), top: min(max(convert(spot, to: page).y, box.minY), box.maxY))
+    }
+
+    /// How far below the top of this view the anchor is. Nil if its page is gone.
+    func distanceFromTop(_ anchor: Anchor) -> CGFloat? {
+        guard let page = document?.page(at: anchor.page) else { return nil }
+        return convert(CGPoint(x: page.bounds(for: displayBox).midX, y: anchor.top), from: page).y
+    }
+
+    func shows(_ anchor: Anchor) -> Bool {
+        distanceFromTop(anchor).map { $0 > 10 && $0 < bounds.height - 30 } ?? false
+    }
+
+    /// Scrolls just enough to have the anchor comfortably in view, above whatever covers the foot of the page.
+    func reveal(_ anchor: Anchor) {
+        let open = bounds.height - coveredAtFoot
+        guard let top = distanceFromTop(anchor), top < 40 || top > open - 50, let scrollView else { return }
+        let inset = scrollView.adjustedContentInset
+        var offset = scrollView.contentOffset
+        offset.y += top - open * 0.4
+        offset.y = min(max(offset.y, -inset.top), max(scrollView.contentSize.height - scrollView.bounds.height + inset.bottom, -inset.top))
+        guard abs(offset.y - scrollView.contentOffset.y) > 1 else { return }
+        UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.45, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+            scrollView.contentOffset = offset
+        }
+    }
+
+    /// Colours the lines an answer rests on. Only on screen: nothing is added to the file.
+    func tint(_ lines: PDFSelection?) {
+        tinted = lines?.copy() as? PDFSelection
+        tinted?.color = UIColor(red: 0.80, green: 0.90, blue: 0.98, alpha: 1)
+        showTint()
+    }
+
+    private func showTint() {
+        highlightedSelections = tinted.map { [$0] }
+    }
+
+    /// Explain, Simpler, Example and Ask… come first in the menu iPadOS puts beside selected text.
+    override func buildMenu(with builder: any UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        guard builder.system == .context, reader?.tool == .select, let selection = currentSelection,
+              (selection.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).count > 1 else { return }
+        let questions = questions(selection)
+        guard !questions.isEmpty else { return }
+        builder.insertChild(UIMenu(options: .displayInline, children: questions), atStartOfMenu: .root)
+    }
+
     // MARK: Taps and notes
 
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
-        guard gesture.state == .ended else { return }
+        guard gesture.state == .ended, !takesTap() else { return }
         handleTap(at: gesture.location(in: self))
     }
 

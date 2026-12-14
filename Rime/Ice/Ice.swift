@@ -1,4 +1,3 @@
-import AppKit
 import Observation
 import SwiftUI
 
@@ -24,22 +23,27 @@ final class Ice {
 }
 
 /// A slim piece of the ice beside the page, instead of glass: glass over a white page turns white.
-struct IceSlab: View {
+struct IceSlab<Outline: InsettableShape>: View {
+    let outline: Outline
     private let ice = Ice.shared
 
     var body: some View {
         ZStack {
-            Capsule().fill(.thinMaterial)
+            outline.fill(.thinMaterial)
             if let slab = ice.slab {
                 Image(decorative: slab, scale: 2)
                     .resizable()
-                    .clipShape(Capsule())
+                    .clipShape(outline)
                     .opacity(0.93)
                     .shadow(color: .black.opacity(ice.isDark ? 0.3 : 0.12), radius: 3, y: 1)
             }
-            Capsule().strokeBorder(.white.opacity(ice.isDark ? 0.2 : 0.55), lineWidth: 0.5)
+            outline.strokeBorder(.white.opacity(ice.isDark ? 0.2 : 0.55), lineWidth: 0.5)
         }
     }
+}
+
+extension IceSlab where Outline == Capsule {
+    init() { self.init(outline: Capsule()) }
 }
 
 /// Text colours on the ice. Slightly firmer than the system's, since the wallpaper shows through.
@@ -47,7 +51,7 @@ struct IceSlab: View {
 enum IceInk {
     static var primary: Color { Ice.shared.isDark ? Color(white: 0.97) : Color(white: 0.1) }
     static var secondary: Color { Ice.shared.isDark ? Color(white: 0.86) : Color(white: 0.25) }
-    static var thread: NSColor {
-        Ice.shared.isDark ? NSColor(srgbRed: 0.73, green: 0.81, blue: 0.89, alpha: 1) : NSColor(srgbRed: 0.30, green: 0.50, blue: 0.66, alpha: 1)
+    static var thread: PlatformColor {
+        Ice.shared.isDark ? PlatformColor(red: 0.73, green: 0.81, blue: 0.89, alpha: 1) : PlatformColor(red: 0.30, green: 0.50, blue: 0.66, alpha: 1)
     }
 }

@@ -34,10 +34,18 @@ final class LibraryViewController: UIDocumentBrowserViewController, UIDocumentBr
             reveal(url)
         }
         #if DEBUG
-        // For testing and screenshots: `-RimeOpen <name>` opens a PDF from Rime's own folder at launch.
+        // For testing and screenshots: `-RimeOpen <name>` opens a PDF from Rime's own folder at launch, and
+        // `-RimeOpenBeside <name>` another one beside it. With `-RimeFakeGemini YES` questions get make-believe answers.
         if let name = UserDefaults.standard.string(forKey: "RimeOpen"), !name.isEmpty, !openedAtLaunch {
             openedAtLaunch = true
+            if UserDefaults.standard.bool(forKey: "RimeFakeGemini") {
+                FakeGemini.takeOver()
+                GeminiKey.pretend("made-up-key")
+            }
             open(URL.documentsDirectory.appending(path: name))
+            if let other = UserDefaults.standard.string(forKey: "RimeOpenBeside"), !other.isEmpty {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.open(URL.documentsDirectory.appending(path: other), beside: true) }
+            }
         }
         #endif
     }
@@ -106,7 +114,12 @@ final class LibraryViewController: UIDocumentBrowserViewController, UIDocumentBr
         }
     }
 
-    func open(_ url: URL) {
+    /// Opens a PDF. While you're reading, it takes the place of the one on screen, or comes beside it.
+    func open(_ url: URL, beside: Bool = false) {
+        if let reader, !reader.isClosing, reader.isReading(url) {
+            if beside { showAlreadyOpen(url) }
+            return
+        }
         let document = ReaderDocument(fileURL: url)
         document.openReading { [weak self] success in
             guard let self else { return }
@@ -115,7 +128,7 @@ final class LibraryViewController: UIDocumentBrowserViewController, UIDocumentBr
                 return
             }
             if let reader = self.reader, !reader.isClosing {
-                reader.show(document)
+                if beside { reader.show(beside: document) } else { reader.show(document) }
                 return
             }
             let reader = ReaderViewController(document: document)
@@ -123,6 +136,9 @@ final class LibraryViewController: UIDocumentBrowserViewController, UIDocumentBr
             self.reader = reader
             self.topmost.present(reader, animated: false) {
                 reader.freezeIn(animated: true)
+                #if DEBUG
+                AskCheck.runIfAsked(reader)
+                #endif
             }
         }
     }
@@ -139,6 +155,13 @@ final class LibraryViewController: UIDocumentBrowserViewController, UIDocumentBr
         var top: UIViewController = self
         while let presented = top.presentedViewController, !presented.isBeingDismissed { top = presented }
         return top
+    }
+
+    /// A PDF can't be beside itself: both would be writing in the same file.
+    private func showAlreadyOpen(_ url: URL) {
+        let alert = UIAlertController(title: "“\(url.deletingPathExtension().lastPathComponent)” is already open", message: "Choose another PDF to read beside it.", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        topmost.present(alert, animated: true)
     }
 
     private func showError(_ error: Error) {

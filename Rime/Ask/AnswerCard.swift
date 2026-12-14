@@ -53,7 +53,7 @@ struct AnswerCard: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .font(.system(size: 13))
+                    .font(.system(size: AskSize.folded))
                     .foregroundStyle(IceInk.secondary)
                     .help("Show this answer")
                 }
@@ -66,11 +66,19 @@ struct AnswerCard: View {
     /// On a busy wallpaper, a breath of extra frost behind the words.
     private var haze: some View {
         Rectangle()
-            .fill(Ice.shared.isDark ? Color(red: 0.06, green: 0.06, blue: 0.10) : .white)
-            .opacity(Ice.shared.haze)
+            .fill(Color(cgColor: IceCut.shade(dark: Ice.shared.isDark, alpha: 1)))
+            .opacity(hazeBehindWords)
             .padding(-14)
             .blur(radius: 18)
             .allowsHitTesting(false)
+    }
+
+    private var hazeBehindWords: Double {
+        #if os(macOS)
+        Ice.shared.haze
+        #else
+        asker.isAtFoot ? 0 : Ice.shared.haze   // the ice over the foot of the page already has it
+        #endif
     }
 }
 
@@ -81,7 +89,7 @@ private struct UnfoldedTurn: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             Text(turn.title)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: AskSize.answer, weight: .semibold))
                 .lineSpacing(3)
                 .accessibilityAddTraits(.isHeader)
             if !turn.text.isEmpty {
@@ -94,7 +102,7 @@ private struct UnfoldedTurn: View {
                     .accessibilityLabel("Thinking")
             case .failed(let message):
                 Text(message)
-                    .font(.system(size: 13))
+                    .font(.system(size: AskSize.folded))
                     .foregroundStyle(IceInk.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             case .writing, .done:
@@ -114,16 +122,31 @@ private struct AnswerActions: View {
 
     var body: some View {
         let turn = thread.unfolded
-        HStack(spacing: 18) {
+        // Beside a wide page there isn't always room for every word.
+        ViewThatFits(in: .horizontal) {
+            row(turn, spacing: 18, isShort: false)
+            row(turn, spacing: 14, isShort: true)
+        }
+        .task(id: justKept) {
+            guard justKept else { return }
+            try? await Task.sleep(for: .seconds(2))
+            justKept = false
+        }
+        .onChange(of: turn.id) { justKept = false }
+    }
+
+    private func row(_ turn: Turn, spacing: CGFloat, isShort: Bool) -> some View {
+        HStack(spacing: spacing) {
             if case .failed = turn.state {
                 QuietButton("Try again", symbol: "arrow.clockwise") { asker.retry() }
             }
             if turn.state == .done {
-                QuietButton(justKept ? "Kept" : "Keep as note", symbol: justKept ? "checkmark" : "note.text") {
+                QuietButton(isShort ? nil : justKept ? "Kept" : "Keep as note", symbol: justKept ? "checkmark" : "note.text") {
                     _ = asker.keepAsNote(turn)
                     justKept = true
                 }
                 .help("Write this into the PDF as a note")
+                .accessibilityLabel(justKept ? "Kept" : "Keep as note")
                 QuietButton("Ask more", symbol: "text.append") { asker.askMore(in: thread) }
             }
             if let place = turn.elsewhere {
@@ -134,12 +157,6 @@ private struct AnswerActions: View {
                 .help("Close this answer")
                 .accessibilityLabel("Close this answer")
         }
-        .task(id: justKept) {
-            guard justKept else { return }
-            try? await Task.sleep(for: .seconds(2))
-            justKept = false
-        }
-        .onChange(of: turn.id) { justKept = false }
     }
 }
 
@@ -158,12 +175,15 @@ struct QuietButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                Image(systemName: symbol).font(.system(size: 11, weight: .medium))
-                if let title { Text(title) }
+                Image(systemName: symbol).font(.system(size: AskSize.detail - 1, weight: .medium))
+                if let title { Text(title).lineLimit(1) }
             }
-            .font(.system(size: 12, weight: .medium))
+            .font(.system(size: AskSize.detail, weight: .medium))
             .foregroundStyle(hovering ? IceInk.primary : IceInk.secondary)
-            .frame(height: 22)
+            #if !os(macOS)
+            .frame(minWidth: 26)
+            #endif
+            .frame(height: AskSize.button)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -177,7 +197,7 @@ struct PulsingFlake: View {
 
     var body: some View {
         Image(systemName: "snowflake")
-            .font(.system(size: 13.5, weight: .medium))
+            .font(.system(size: AskSize.icon, weight: .medium))
             .foregroundStyle(IceInk.primary)
             .phaseAnimator([1, 0.35]) { $0.opacity(reduceMotion ? 1 : $1) } animation: { _ in .easeInOut(duration: 0.8) }
     }
@@ -206,7 +226,7 @@ struct AnswerText: View {
                 }
             }
         }
-        .font(.system(size: 15))
+        .font(.system(size: AskSize.answer))
         .fixedSize(horizontal: false, vertical: true)
     }
 

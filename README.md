@@ -49,11 +49,12 @@ and the menu bar. On the Mac and on the iPad.
 
 ## Ask about your PDF
 
-On the Mac, you can ask about what you're reading without leaving the page.
+On the Mac and on the iPad, you can ask about what you're reading without leaving
+the page.
 
 ![An answer on the ice beside the page, with a dotted line to the sentence it came from](docs/ask.webp)
 
-- **In the margin.** Press ⌘K or the snowflake and type a question. The answer
+- **In the margin.** Press ⌘K, or click or tap the snowflake, and type a question. The answer
   appears beside the page, with a dotted line to the sentence it came from. If
   that's on another page, one click takes you there.
 - **On a few words.** Select some text and choose Explain, Simpler, Example or
@@ -66,8 +67,8 @@ On the Mac, you can ask about what you're reading without leaving the page.
 
 Answers come from Google's Gemini, with your own key. Rime asks for it the first
 time; you can make one in [Google AI Studio](https://aistudio.google.com/apikey).
-The key stays in your Mac's Keychain, and Rime checks once with Google that it
-works. When you ask, your question, the PDF's text and a picture of the page go to
+The key stays in the Keychain of the Mac or iPad you type it on, and Rime checks
+once with Google that it works. When you ask, your question, the PDF's text and a picture of the page go to
 Google; nothing from your PDF is sent before that. Very long PDFs send only the
 pages around the one you're on.
 
@@ -76,6 +77,10 @@ have to be 18 or older, and in the EEA, Switzerland and the UK apps like Rime ma
 only be used with a key from a project with billing turned on. Gemini can be
 wrong, so check the lines it points to. If you never add a key, Rime never goes
 online.
+
+Rime asks Google's quickest free model first. If that hasn't started writing after
+2.5 seconds, a second model gets the same question, and whichever writes first
+gives the answer.
 
 ## Two PDFs, side by side
 
@@ -89,12 +94,20 @@ The mouse decides which one the shortcuts and tools are for.
 The same idea, made for touch and Apple Pencil. Open a PDF from Files and the
 ice grows in over everything; close it and the ice melts back to the edges.
 
-![Lecture notes on frosted ice on an iPad, marked up with highlights, an oval, an underline and a note](docs/ipad-reading.webp)
+![Marked-up lecture notes on frosted ice on an iPad, with an answer in the margin beside the sentence it came from](docs/ipad-reading.webp)
 
 - **The same ice.** iPadOS keeps the Home Screen wallpaper to itself, so Rime
   freezes one of its own skies (Dawn, Glacier, Dusk or Sage), or any photo you
   pick, such as your own wallpaper. Same recipe as on the Mac: blur,
   saturation, veil and grain.
+- **Ask about your PDF.** Tap the snowflake and type a question, or touch and hold
+  a word and choose Explain, Simpler, Example or Ask…. The answer appears beside
+  the sentence it came from, or on the ice over the foot of the page when the
+  iPad is upright. It works with your own Gemini key, [as on the
+  Mac](#ask-about-your-pdf).
+- **Two PDFs side by side.** The last button in the capsule opens another PDF
+  beside the one you're reading, each with its own controls. Write in one while
+  you read the other.
 - **Write on paper.** New Notes in the file browser makes a notebook of lined
   or plain A4 paper, with the pen out. The pen is PencilKit's, as in Notes:
   pressure, palm rejection and no lag. Write in black, blue, red or green; the
@@ -121,6 +134,8 @@ ice grows in over everything; close it and the ice melts back to the edges.
   Reduce Motion and Reduce Transparency. With a keyboard, the Mac's shortcuts
   work and show up in the menu bar.
 
+![Lecture notes and an exercise sheet side by side on the iPad](docs/ipad-side-by-side.webp)
+
 | Freezing in | Dark Mode |
 |---|---|
 | ![Frost growing in from the edges over the Files browser](docs/ipad-freezing.webp) | ![Rime on the iPad in Dark Mode](docs/ipad-dark.webp) |
@@ -141,8 +156,7 @@ ice grows in over everything; close it and the ice melts back to the edges.
 
 Right-click any markup to recolour or delete it, or to edit a note. On the iPad
 most of these work with a keyboard too (hold ⌘ to see them), plus ⌃⌘P for the pen
-and ⌃⌘E for the eraser. Asking questions and two PDFs side by side are only on the
-Mac for now.
+and ⌃⌘E for the eraser.
 
 ## How it works
 
@@ -161,9 +175,9 @@ Mac for now.
   system's document browser as the library. The pen draws on a PencilKit
   canvas laid over each page; each stroke is saved as an ink annotation that
   also carries the PencilKit stroke, so Rime gets the exact ink back.
-  The freeze masks and the markup code are shared with the Mac app; the reader
+  The freeze masks, the markup and the questions are shared with the Mac app; the reader
   sits over the browser, so the frost really does grow in over your files.
-- **Questions** go straight from your Mac to the Gemini API, streamed back as
+- **Questions** go straight from your Mac or iPad to the Gemini API, streamed back as
   they're written. Gemini names the page and quotes the sentence it used; Rime
   looks that sentence up in the PDF to place the answer beside it.
 - No dependencies, no tracking, and no network access unless you add a Gemini key.
@@ -184,7 +198,7 @@ Mac for now.
 brew install --cask Yvsleyen00941/tap/rime
 ```
 
-**Direct Download:** get `Rime-macOS-v1.1.0.zip` from
+**Direct Download:** get `Rime-macOS-v1.1.1.zip` from
 [Releases](https://github.com/Yvsleyen00941/Rime/releases), unzip it and move
 Rime to Applications. Rime isn't notarized, so the first time macOS won't open
 it: go to **System Settings → Privacy & Security** and click **Open Anyway**.
@@ -218,7 +232,9 @@ and on the iPad, on Rime's Dawn sky. The answer beside the page is a demo answer
 too: `-RimeAskCheck <folder>` walks through asking questions with a stand-in for
 Gemini, and `-RimeSplitCheck <folder>` through two PDFs side by side. Debug builds
 of the iPad app take `-RimeOpen <file name>` to open a PDF from Rime's folder at
-launch, and `-RimeKeepControls YES` to keep the controls on screen.
+launch, `-RimeOpenBeside <file name>` for one beside it, and `-RimeKeepControls YES`
+to keep the controls on screen. Add `-RimeFakeGemini YES -RimeAskCheck YES` for the
+same walk through asking questions.
 
 ## Guides
 

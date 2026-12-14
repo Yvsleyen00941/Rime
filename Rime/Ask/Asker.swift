@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import Observation
 import PDFKit
 
@@ -138,7 +142,10 @@ final class Asker {
 
     init(pdfView: RimePDFView) {
         self.pdfView = pdfView
+        #if os(macOS)
+        // On the iPad these questions are in the menu that iPadOS itself puts beside selected text.
         pdfView.selectionSettled = { [weak self] in self?.settle($0) }
+        #endif
     }
 
     var face: Face {
@@ -164,7 +171,13 @@ final class Asker {
     }
 
     private var reader: PDFReading? {
-        if reading == nil, let pdf { reading = PDFReading(pdf) }
+        if reading == nil, let pdf {
+            let new = PDFReading(pdf)
+            #if !os(macOS)
+            new.ink = { [weak pdfView] in pdfView?.inkLayer.drawing(for: $0) }
+            #endif
+            reading = new
+        }
         return reading
     }
 
@@ -270,8 +283,8 @@ final class Asker {
         didChange()
     }
 
-    func ask(_ quick: Quick) {
-        guard let selection, let passage = passage(from: selection) else { return }
+    func ask(_ quick: Quick, about selected: PDFSelection? = nil) {
+        guard let selection = selected ?? selection, let passage = passage(from: selection) else { return }
         hideSelectionMenu()
         send(Turn(title: quick.title, question: quick.question, passage: passage.text, scope: .passage,
                   askedOn: passage.anchor.page, anchor: passage.anchor), in: nil)
@@ -479,6 +492,9 @@ final class Asker {
 
     // MARK: Stopping
 
+    /// There's something Escape would stop or close.
+    var canEscape: Bool { selection != nil || stage != .tools || open != nil }
+
     /// Escape: stops or closes one thing at a time. False when there's nothing left to close.
     func escape() -> Bool {
         if selection != nil {
@@ -553,7 +569,11 @@ final class Asker {
 
     private func returnKeyboard() {
         isTyping = false
+        #if os(macOS)
         if let pdfView, pdfView.window?.firstResponder !== pdfView { pdfView.window?.makeFirstResponder(pdfView) }
+        #else
+        _ = pdfView?.presenter?.becomeFirstResponder()
+        #endif
     }
 }
 

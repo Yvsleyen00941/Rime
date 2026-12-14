@@ -2,38 +2,31 @@ import UIKit
 import PDFKit
 import UniformTypeIdentifiers
 
-/// One open PDF, covering the whole window with frost all around the pages.
+/// An open PDF, or two side by side, covering the whole window with frost all around the pages.
 /// It freezes in over your files when a PDF opens, and melts away again when you close it.
 final class ReaderViewController: UIViewController, UIDocumentPickerDelegate, UIPencilInteractionDelegate {
-    private(set) var document: ReaderDocument
     weak var library: LibraryViewController?
-    let reader = ReaderModel()
-    let pdfView = RimePDFView(frame: .zero)
-    private let controls: ControlsStrip
-    private var stage: StageView!
+    private let stage = StageView()
+    /// The PDF last touched: what the menu bar, shortcuts and Apple Pencil's double-tap act on.
+    private var focused: ReaderPane
     private(set) var isFrozen = false
     private(set) var isClosing = false
     private var surfaceKey: FrostRenderer.Key?
     private var transition = 0
-    private var controlsShown = false
-    private var concealWork: DispatchWorkItem?
-    private var revealWork: DispatchWorkItem?
-    /// The tool before the current one, for Apple Pencil's double-tap.
-    private var previousTool: Tool = .select
     private var resizeWork: DispatchWorkItem?
     private var observers: [NSObjectProtocol] = []
-    private var undoObservers: [NSObjectProtocol] = []
     private var bars = Preferences.bars
-    /// The capsule's menus (export, and colours or shapes in a narrow window) give no sign they're open,
-    /// so the controls stay a while after any touch on them.
-    private var lastControlsTouch = Date.distantPast
+    /// Whether the PDF being picked goes beside the one on screen, or takes its place.
+    private var picksBeside = false
+
+    var panes: [ReaderPane] { stage.panes }
+    var isSplit: Bool { panes.count > 1 }
 
     private var reduceMotion: Bool { UIAccessibility.isReduceMotionEnabled }
     private var isDark: Bool { traitCollection.userInterfaceStyle == .dark }
 
     init(document: ReaderDocument) {
-        self.document = document
-        controls = ControlsStrip(reader: reader)
+        focused = ReaderPane(document: document)
         super.init(nibName: nil, bundle: nil)
         // Over the files, not instead of them: while it freezes and melts, they show through.
         modalPresentationStyle = .overFullScreen
@@ -43,53 +36,21 @@ final class ReaderViewController: UIViewController, UIDocumentPickerDelegate, UI
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     deinit {
-        (observers + undoObservers).forEach(NotificationCenter.default.removeObserver)
+        observers.forEach(NotificationCenter.default.removeObserver)
     }
 
     override func loadView() {
-        pdfView.reader = reader
-        pdfView.presenter = self
-        stage = StageView(pdfView: pdfView, controls: controls)
         view = stage
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        addChild(controls.host)
-        controls.host.didMove(toParent: self)
-        reader.perform = { [weak self] in self?.perform($0) }
-        controls.onTouch = { [weak self] in
-            self?.lastControlsTouch = Date()
-            self?.revealControls()
-        }
-        pdfView.onTap = { [weak self] in self?.toggleControls() }
-        pdfView.onStroke = { [weak self] began in
-            guard let self else { return }
-            self.revealWork?.cancel()
-            if began {
-                self.concealControls()
-            } else if self.reader.tool.inks {
-                self.revealAfterWriting()
-            } else {
-                self.revealControls()
-            }
-        }
-        pdfView.onPagesChanged = { [weak self] in
-            self?.syncReader()
-            self?.document.updateChangeCount(.done)
-        }
-        pdfView.onInkChanged = { [weak self] in self?.document.updateChangeCount(.done) }
-        pdfView.onScroll = { [weak self] state in self?.scrolled(state) }
-        pdfView.onNoteClosed = { [weak self] in self?.revealControls() }
+        stage.onTouch = { [weak self] in self?.focused = $0 }
         stage.addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(hovered(_:))))
         view.addInteraction(UIPencilInteraction(delegate: self))
-
         // Thawed to begin with: nothing but the files behind.
         stage.content.alpha = 0
-        controls.alpha = 0
-        controls.isHidden = true
-
-        attach(document)
+        add(focused)
         observe()
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self, _: UITraitCollection) in
             self.refreshFrost()
@@ -97,13 +58,33 @@ final class ReaderViewController: UIViewController, UIDocumentPickerDelegate, UI
         }
     }
 
+    private func add(_ pane: ReaderPane, at index: Int? = nil) {
+        pane.reader.perform = { [weak self, weak pane] command in
+            guard let self, let pane else { return }
+            self.perform(command, in: pane)
+        }
+        stage.add(pane, at: index)
+        pane.settle(in: self, over: stage.frost)
+        for pane in panes { pane.reader.isSplit = isSplit }
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         becomeFirstResponder()
+        claimKeyboard()
+    }
+
+    /// The document browser, and a file picker that closes, take the keyboard back a moment after the reader appears.
+    /// Without this, ⌘K, Escape and the other shortcuts would end up there.
+    private func claimKeyboard() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            guard let self, !self.isClosing, self.presentedViewController == nil, !self.panes.contains(where: { $0.asker.isTyping || $0.pdfView.isEditingNote }) else { return }
+            self.becomeFirstResponder()
+        }
     }
 
     override var canBecomeFirstResponder: Bool { true }
-    override var undoManager: UndoManager? { document.undoManager }
+    override var undoManager: UndoManager? { focused.document.undoManager }
 
     // MARK: Freeze and melt
 
@@ -115,6 +96,7 @@ final class ReaderViewController: UIViewController, UIDocumentPickerDelegate, UI
             guard let self, generation == self.transition else { return }
             self.surfaceKey = surface.key
             self.stage.frost.show(surface, crossfade: false)
+            Ice.shared.show(surface)
             self.isFrozen = true
             self.updateBars()
 
@@ -134,7 +116,7 @@ final class ReaderViewController: UIViewController, UIDocumentPickerDelegate, UI
                     self.stage.content.alpha = 1
                 }
             }
-            self.revealControls()
+            for pane in self.panes { pane.revealControls() }
         }
     }
 
@@ -147,8 +129,10 @@ final class ReaderViewController: UIViewController, UIDocumentPickerDelegate, UI
         }
         isFrozen = false
         updateBars()
-        pdfView.closeNote()
-        concealControls()
+        for pane in panes {
+            pane.pdfView.closeNote()
+            pane.concealControls(leaving: true)
+        }
         if reduceMotion {
             UIView.animate(withDuration: 0.2, animations: { self.view.alpha = 0 }) { _ in completion() }
         } else {
@@ -161,52 +145,108 @@ final class ReaderViewController: UIViewController, UIDocumentPickerDelegate, UI
     func close() {
         guard !isClosing else { return }
         isClosing = true
-        document.closeReading()
+        for pane in panes { pane.closeDocument() }
         meltAway { [weak self] in
-            self?.presentingViewController?.dismiss(animated: false)
+            guard let self else { return }
+            for pane in self.panes { pane.leave() }
+            self.presentingViewController?.dismiss(animated: false)
         }
     }
 
-    /// One PDF at a time: another one opened while reading takes this one's place, without thawing in between.
-    func show(_ newDocument: ReaderDocument) {
-        let old = document
-        pdfView.closeNote()
-        // The canvases are about to move on to the new PDF, so the old one keeps its strokes for its last save.
-        let oldInk = pdfView.inkLayer.annotationsForSaving(in: old.pdf)
-        old.inkAnnotations = { oldInk }
-        document = newDocument
-        attach(newDocument)
-        pdfView.toolChanged()
-        old.closeReading()
-        revealControls()
+    /// The PDF at `url` is already on screen.
+    func isReading(_ url: URL) -> Bool {
+        panes.contains { $0.document.fileURL.resolvingSymlinksInPath() == url.resolvingSymlinksInPath() }
     }
 
-    private func attach(_ document: ReaderDocument) {
-        // Notebooks open with the pen out, ready to write; other PDFs for reading.
-        reader.tool = Paper.of(document.pdf) != nil ? .pen : .select
-        previousTool = .select
-        pdfView.documentUndoManager = document.undoManager
-        pdfView.document = document.pdf
-        document.inkAnnotations = { [weak self, weak document] in
-            guard let self, let document else { return [] }
-            return self.pdfView.inkLayer.annotationsForSaving(in: document.pdf)
+    /// Another PDF opened while reading takes the place of the one you were in, without thawing in between.
+    func show(_ document: ReaderDocument) {
+        loadViewIfNeeded()   // the PDF already chosen may still be on its way to the screen
+        let old = focused
+        let pane = ReaderPane(document: document)
+        let index = panes.firstIndex { $0 === old }
+        old.closeDocument()
+        stage.remove(old)
+        old.leave()
+        add(pane, at: index)
+        focused = pane
+        pane.revealControls()
+        claimKeyboard()
+    }
+
+    // MARK: Two side by side
+
+    /// Opens a PDF on the right. The one already there makes room for it.
+    func show(beside document: ReaderDocument) {
+        loadViewIfNeeded()
+        guard !isSplit, let staying = panes.first else { return show(document) }
+        let pane = ReaderPane(document: document)
+        rearrange { add(pane) }
+        staying.concealControls()
+        focused = pane
+        pane.revealControls()
+        pane.view.alpha = 0
+        UIView.animate(withDuration: 0.5, delay: reduceMotion ? 0 : 0.1, options: [.curveEaseOut, .allowUserInteraction]) {
+            pane.view.alpha = 1
         }
-        pdfView.refit()
-        document.onReload = { [weak self] pdf in
-            guard let self, self.document === document else { return }
-            self.pdfView.document = pdf
-            self.pdfView.refit()
-            self.syncReader()
+        claimKeyboard()
+    }
+
+    /// Closes one of two PDFs; the other gets the whole window back.
+    private func close(_ pane: ReaderPane) {
+        guard isSplit else { return close() }
+        guard panes.contains(where: { $0 === pane }) else { return }
+        pane.closeDocument()
+        pane.concealControls(leaving: true)
+        UIView.animate(withDuration: 0.2) {
+            pane.view.alpha = 0
+        } completion: { _ in
+            self.rearrange {
+                self.stage.remove(pane)
+                pane.leave()
+                for pane in self.panes { pane.reader.isSplit = self.isSplit }
+            }
+            if let staying = self.panes.first { self.focused = staying }
+            self.focused.revealControls()
+            self.becomeFirstResponder()
         }
-        undoObservers.forEach(NotificationCenter.default.removeObserver)
-        let center = NotificationCenter.default
-        undoObservers = [Notification.Name.NSUndoManagerDidCloseUndoGroup, .NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange].map { name in
-            center.addObserver(forName: name, object: document.undoManager, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.syncUndo() }
+    }
+
+    /// Changes which PDFs are on screen. One that stays keeps its place on the page while it glides to its new half.
+    /// PDFKit lays its pages out again in one go, so what glides is a picture of how it looked, fading into the pages.
+    private func rearrange(_ change: () -> Void) {
+        let staying = panes
+        let places = staying.map { $0.pdfView.readingPlace }
+        let scales = staying.map(\.pdfView.scaleFactor)
+        let pictures = staying.map { pane -> UIView? in
+            guard isFrozen, !reduceMotion, let picture = pane.view.snapshotView(afterScreenUpdates: false) else { return nil }
+            picture.frame = pane.view.frame
+            return picture
+        }
+        change()
+        stage.layoutIfNeeded()
+        let restore = {
+            for (pane, place) in zip(staying, places) where pane.view.superview != nil {
+                if let place { pane.pdfView.restore(place) }
             }
         }
-        syncReader()
-        syncUndo()
+        restore()
+        onMain { restore() }   // PDFKit settles its layout once more
+
+        for ((pane, picture), scale) in zip(zip(staying, pictures), scales) {
+            guard let picture, pane.view.superview != nil, scale > 0 else { continue }
+            let start = picture.frame, end = pane.view.frame
+            // The page got smaller or bigger. Picture and pages change size together, held at the top, so they cover each other.
+            let growth = pane.pdfView.scaleFactor / scale
+            stage.content.addSubview(picture)
+            pane.view.transform = CGAffineTransform(translationX: start.midX - end.midX, y: end.height / 2 * (1 / growth - 1))
+                .scaledBy(x: 1 / growth, y: 1 / growth)
+            UIView.animate(withDuration: 0.45, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+                picture.transform = CGAffineTransform(translationX: end.midX - start.midX, y: start.height / 2 * (growth - 1))
+                    .scaledBy(x: growth, y: growth)
+                picture.alpha = 0
+                pane.view.transform = .identity
+            } completion: { _ in picture.removeFromSuperview() }
+        }
     }
 
     // MARK: Surroundings
@@ -218,15 +258,13 @@ final class ReaderViewController: UIViewController, UIDocumentPickerDelegate, UI
 
     /// Turning the iPad (or resizing its window) keeps your place on the page.
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
-        let place = pdfView.readingPlace
+        let places = panes.compactMap { pane in pane.pdfView.readingPlace.map { (pane.pdfView, $0) } }
         super.viewWillTransition(to: size, with: coordinator)
-        guard let place else { return }
-        coordinator.animate(alongsideTransition: { [weak self] _ in
-            self?.pdfView.restore(place)
-        }, completion: { [weak self] _ in
+        let restore = { for (pdfView, place) in places { pdfView.restore(place) } }
+        coordinator.animate(alongsideTransition: { _ in restore() }, completion: { _ in
             // PDFKit settles its layout once more after the turn.
-            self?.pdfView.restore(place)
-            onMain { self?.pdfView.restore(place) }
+            restore()
+            onMain { restore() }
         })
     }
 
@@ -268,25 +306,17 @@ final class ReaderViewController: UIViewController, UIDocumentPickerDelegate, UI
             guard let self, self.isFrozen else { return }
             self.surfaceKey = surface.key
             self.stage.frost.show(surface, crossfade: true)
+            Ice.shared.show(surface)
         }
     }
 
     private func observe() {
         let center = NotificationCenter.default
-        for name in [Notification.Name.PDFViewPageChanged, .PDFViewScaleChanged, .PDFViewDocumentChanged] {
-            observers.append(center.addObserver(forName: name, object: pdfView, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.syncReader() }
-            })
-        }
         observers.append(center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.preferencesChanged() }
         })
         observers.append(center.addObserver(forName: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshFrost() }
-        })
-        // “Only Draw with Apple Pencil” may have changed in Settings while Rime was away.
-        observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pdfView.toolChanged() }
         })
     }
 
@@ -298,122 +328,36 @@ final class ReaderViewController: UIViewController, UIDocumentPickerDelegate, UI
         refreshFrost()
     }
 
-    private func syncReader() {
-        guard let pdf = pdfView.document else { return }
-        reader.pageCount = pdf.pageCount
-        if let page = pdfView.currentPage { reader.pageIndex = pdf.index(for: page) }
-        reader.scale = pdfView.scaleFactor
-        pdfView.inkLayer.zoomed(to: pdfView.scaleFactor)
-    }
-
-    private func syncUndo() {
-        reader.canUndo = document.undoManager.canUndo
-    }
-
     // MARK: Controls
 
     @objc private func hovered(_ gesture: UIHoverGestureRecognizer) {
-        if gesture.state == .began || gesture.state == .changed { revealControls() }
+        guard gesture.state == .began || gesture.state == .changed else { return }
+        stage.pane(at: gesture.location(in: stage))?.revealControls()
     }
 
-    private func scrolled(_ state: UIGestureRecognizer.State) {
-        switch state {
-        case .began: concealControls()
-        case .ended, .cancelled, .failed: if reader.tool != .select { revealControls() }
-        default: break
-        }
-    }
-
-    private func toggleControls() {
-        if controlsShown, !keepControls { concealControls() } else { revealControls() }
-    }
-
-    /// For testing and screenshots: `-RimeKeepControls YES` keeps the capsule on screen.
-    private var keepControls: Bool {
-        #if DEBUG
-        UserDefaults.standard.bool(forKey: "RimeKeepControls")
-        #else
-        false
-        #endif
-    }
-
-    private func revealControls() {
-        guard isFrozen else { return }
-        if !controlsShown {
-            controlsShown = true
-            controls.isHidden = false
-            UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
-                self.controls.alpha = 1
-            }
-        }
-        scheduleConceal()
-    }
-
-    /// While you read, the controls fade after a moment. While you mark up, they stay until a stroke or a scroll.
-    private func scheduleConceal() {
-        concealWork?.cancel()
-        guard reader.tool == .select, !UIAccessibility.isVoiceOverRunning, !keepControls else { return }
-        let work = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                if self.reader.hoveringControls || self.pdfView.isEditingNote || self.presentedViewController != nil
-                    || Date().timeIntervalSince(self.lastControlsTouch) < 6 {
-                    self.scheduleConceal()
-                } else {
-                    self.concealControls()
-                }
-            }
-        }
-        concealWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: work)
-    }
-
-    /// While you write, the controls stay away; after a pause they come back, for another colour or the eraser.
-    private func revealAfterWriting() {
-        revealWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.revealControls() } }
-        revealWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
-    }
-
-    private func concealControls() {
-        concealWork?.cancel()
-        guard controlsShown, !UIAccessibility.isVoiceOverRunning || !isFrozen else { return }
-        controlsShown = false
-        UIView.animate(withDuration: 0.5, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: {
-            self.controls.alpha = 0
-        }, completion: { _ in
-            if !self.controlsShown { self.controls.isHidden = true }
-        })
-    }
-
-    private func perform(_ command: ReaderModel.Command) {
+    private func perform(_ command: ReaderModel.Command, in pane: ReaderPane? = nil) {
+        let pane = pane ?? focused
+        let reader = pane.reader, pdfView = pane.pdfView
         switch command {
-        case .close: close()
+        case .close: return close(pane)
+        case .openBeside: return openBeside(nil)
         case .zoomIn: pdfView.zoom(to: pdfView.scaleFactor * 1.25)
         case .zoomOut: pdfView.zoom(to: pdfView.scaleFactor / 1.25)
         case .zoomToFit: pdfView.zoomToFit()
-        case .undo: document.undoManager.undo()
-        case .export(let format): export(format)
-        case .tool(let tool): choose(tool)
+        case .undo: pane.document.undoManager.undo()
+        case .export(let format): export(format, from: pane)
+        case .ask: pane.asker.toggle()
+        case .tool(let tool): pane.choose(tool)
         case .shape(let kind):
             reader.shape = kind
-            choose(.shape)
+            pane.choose(.shape)
         case .color(let color):
             reader.colors[reader.tool] = color
         case .ink(let color):
             reader.ink = color
-            if reader.tool == .pen { pdfView.toolChanged() } else { choose(.pen) }
+            if reader.tool == .pen { pdfView.toolChanged() } else { pane.choose(.pen) }
         }
-        if case .close = command { return }
-        revealControls()
-    }
-
-    private func choose(_ tool: Tool) {
-        if tool != reader.tool { previousTool = reader.tool }
-        reader.tool = tool
-        pdfView.toolChanged()
-        pdfView.applyToolToSelection()
+        pane.revealControls()
     }
 
     // MARK: Apple Pencil
@@ -422,15 +366,18 @@ final class ReaderViewController: UIViewController, UIDocumentPickerDelegate, UI
     /// or go back to the previous tool.
     func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
         guard isFrozen, !isClosing, presentedViewController == nil else { return }
+        // With two PDFs open: the one Apple Pencil is over, if this iPad can tell.
+        if let hover = tap.hoverPose, let pane = stage.pane(at: hover.location) { focused = pane }
+        let pane = focused
         switch UIPencilInteraction.preferredTapAction {
         case .switchEraser:
-            if reader.tool == .eraser {
-                perform(.tool(previousTool == .eraser ? .pen : previousTool))
+            if pane.reader.tool == .eraser {
+                perform(.tool(pane.previousTool == .eraser ? .pen : pane.previousTool))
             } else {
                 perform(.tool(.eraser))
             }
         case .switchPrevious:
-            perform(.tool(previousTool))
+            perform(.tool(pane.previousTool))
         default:
             break
         }
@@ -438,13 +385,13 @@ final class ReaderViewController: UIViewController, UIDocumentPickerDelegate, UI
 
     // MARK: Export
 
-    private func export(_ format: ExportFormat) {
+    private func export(_ format: ExportFormat, from pane: ReaderPane) {
         do {
-            let page = pdfView.currentPage
-            let url = try Export.write(format, of: document, page: page, ink: page.flatMap { pdfView.inkLayer.drawing(for: $0) })
+            let page = pane.pdfView.currentPage
+            let url = try Export.write(format, of: pane.document, page: page, ink: page.flatMap { pane.pdfView.inkLayer.drawing(for: $0) })
             let share = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-            share.popoverPresentationController?.sourceView = controls
-            share.popoverPresentationController?.sourceRect = controls.exportButtonRect
+            share.popoverPresentationController?.sourceView = pane.controls
+            share.popoverPresentationController?.sourceRect = pane.controls.exportButtonRect
             share.completionWithItemsHandler = { _, _, _, _ in
                 try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
             }
@@ -463,15 +410,17 @@ final class ReaderViewController: UIViewController, UIDocumentPickerDelegate, UI
 
     // MARK: Menu bar and keyboard
 
-    @objc func closeReader(_ sender: Any?) { close() }
+    /// ⌘W: with two PDFs open, the one you're in.
+    @objc func closeReader(_ sender: Any?) { close(focused) }
+    @objc func askAboutPDF(_ sender: Any?) { perform(.ask) }
     @objc func zoomInStep(_ sender: Any?) { perform(.zoomIn) }
     @objc func zoomOutStep(_ sender: Any?) { perform(.zoomOut) }
     @objc func zoomToFit(_ sender: Any?) { perform(.zoomToFit) }
-    @objc func zoomActualSize(_ sender: Any?) { pdfView.zoom(to: 1) }
-    @objc func previousPage(_ sender: Any?) { pdfView.goToPreviousPage(sender) }
-    @objc func nextPage(_ sender: Any?) { pdfView.goToNextPage(sender) }
-    @objc func firstPage(_ sender: Any?) { pdfView.goToFirstPage(sender) }
-    @objc func lastPage(_ sender: Any?) { pdfView.goToLastPage(sender) }
+    @objc func zoomActualSize(_ sender: Any?) { focused.pdfView.zoom(to: 1) }
+    @objc func previousPage(_ sender: Any?) { focused.pdfView.goToPreviousPage(sender) }
+    @objc func nextPage(_ sender: Any?) { focused.pdfView.goToNextPage(sender) }
+    @objc func firstPage(_ sender: Any?) { focused.pdfView.goToFirstPage(sender) }
+    @objc func lastPage(_ sender: Any?) { focused.pdfView.goToLastPage(sender) }
 
     @objc func chooseTool(_ sender: UICommand) {
         if let raw = sender.propertyList as? Int, let tool = Tool(rawValue: raw) { perform(.tool(tool)) }
@@ -481,53 +430,73 @@ final class ReaderViewController: UIViewController, UIDocumentPickerDelegate, UI
         if let raw = sender.propertyList as? Int, let kind = ShapeKind(rawValue: raw) { perform(.shape(kind)) }
     }
 
-    /// Escape puts the pen down.
-    @objc func putPenDown(_ sender: Any?) { perform(.tool(.select)) }
+    /// Escape goes to a question that's open first, then puts the pen down, then closes an answer.
+    @objc func escape(_ sender: Any?) {
+        let penIsOut = panes.contains { $0.reader.tool != .select }
+        if !focused.asker.wantsKeyboard, penIsOut {
+            for pane in panes where pane.reader.tool != .select { perform(.tool(.select), in: pane) }
+        } else {
+            _ = focused.asker.escape()
+        }
+    }
 
     @objc func exportDocument(_ sender: Any?) {
-        revealControls()
+        let pane = focused
+        pane.revealControls()
         let sheet = UIAlertController(title: "Export", message: nil, preferredStyle: .actionSheet)
         for format in ExportFormat.allCases {
-            sheet.addAction(UIAlertAction(title: format.title, style: .default) { [weak self] _ in self?.export(format) })
+            sheet.addAction(UIAlertAction(title: format.title, style: .default) { [weak self] _ in self?.export(format, from: pane) })
         }
         sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        sheet.popoverPresentationController?.sourceView = controls
-        sheet.popoverPresentationController?.sourceRect = controls.exportButtonRect
+        sheet.popoverPresentationController?.sourceView = pane.controls
+        sheet.popoverPresentationController?.sourceRect = pane.controls.exportButtonRect
         present(sheet, animated: true)
     }
 
     /// File ▸ Open… (⌘O) opens another PDF in this one's place.
-    @objc func open(_ sender: Any?) {
+    @objc func open(_ sender: Any?) { pick(beside: false) }
+
+    /// Asks for a PDF to read beside the one on screen.
+    @objc func openBeside(_ sender: Any?) { pick(beside: true) }
+
+    private func pick(beside: Bool) {
+        picksBeside = beside
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.pdf])
         picker.delegate = self
         picker.allowsMultipleSelection = false
+        // Start in the folder of the PDF that's open; the one that goes with it is often right there.
+        if beside { picker.directoryURL = focused.document.fileURL.deletingLastPathComponent() }
         present(picker, animated: true)
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        if let url = urls.first { library?.open(url) }
+        if let url = urls.first { library?.open(url, beside: picksBeside) }
     }
 
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { claimKeyboard() }
+
     override var keyCommands: [UIKeyCommand]? {
-        guard reader.tool != .select else { return [] }
-        let escape = UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(putPenDown(_:)))
+        guard focused.asker.canEscape || panes.contains(where: { $0.reader.tool != .select }) else { return [] }
+        let escape = UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(escape(_:)))
         escape.wantsPriorityOverSystemBehavior = true
         return [escape]
     }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         let readerActions: [Selector] = [
-            #selector(closeReader(_:)), #selector(open(_:)), #selector(exportDocument(_:)),
+            #selector(closeReader(_:)), #selector(open(_:)), #selector(exportDocument(_:)), #selector(askAboutPDF(_:)),
             #selector(zoomInStep(_:)), #selector(zoomOutStep(_:)), #selector(zoomToFit(_:)), #selector(zoomActualSize(_:)),
             #selector(chooseTool(_:)), #selector(chooseShape(_:)),
             #selector(previousPage(_:)), #selector(nextPage(_:)), #selector(firstPage(_:)), #selector(lastPage(_:)),
         ]
+        if action == #selector(openBeside(_:)) { return isFrozen && !isClosing && !isSplit }
         if readerActions.contains(action) { return isFrozen && !isClosing }
         return super.canPerformAction(action, withSender: sender)
     }
 
     override func validate(_ command: UICommand) {
         super.validate(command)
+        let reader = focused.reader
         switch command.action {
         case #selector(chooseTool(_:)):
             command.state = (command.propertyList as? Int) == reader.tool.rawValue ? .on : .off

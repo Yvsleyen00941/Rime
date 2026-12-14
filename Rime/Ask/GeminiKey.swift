@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// The reader's own Gemini key. It lives in the Mac's Keychain and nowhere else.
+/// The reader's own Gemini key. It lives in the Keychain of the Mac or iPad it was typed on, and nowhere else.
 @MainActor
 enum GeminiKey {
     static let page = URL(string: "https://aistudio.google.com/apikey")!

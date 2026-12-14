@@ -1,96 +1,128 @@
 import SwiftUI
 
-/// The floating glass controls: page, zoom, tools, colours and export, as on the Mac, plus Close, Undo and the pen
-/// for touch.
+/// The floating controls: a piece of ice with page, zoom, tools, colours and export, as on the Mac, plus Close, Undo
+/// and the pen for touch. The snowflake turns it into a field to ask about the PDF.
 /// They fade while you read and come back with a tap. In a narrow window, groups fold into menus.
 struct ControlCapsule: View {
     let reader: ReaderModel
+    let asker: Asker
     private static let space = "controls"
 
-    /// How much is folded away, from nothing to almost everything.
-    private enum Density: Int, Comparable {
-        case full, colorMenu, noZoomButtons, shapeMenu, toolMenu
+    /// What's folded into a menu or left out to fit a narrow window.
+    private struct Folds: OptionSet {
+        let rawValue: Int
+        static let colors = Folds(rawValue: 1), zoomButtons = Folds(rawValue: 2), shapes = Folds(rawValue: 4)
+        static let zoom = Folds(rawValue: 8), page = Folds(rawValue: 16), tools = Folds(rawValue: 32)
 
-        static func < (a: Density, b: Density) -> Bool { a.rawValue < b.rawValue }
+        /// From nothing to almost everything. You can also zoom with two fingers, so the numbers go before the tools do.
+        static let steps: [Folds] = [
+            [], [.colors], [.colors, .zoomButtons], [.colors, .zoomButtons, .shapes],
+            [.colors, .zoomButtons, .shapes, .zoom], [.colors, .zoomButtons, .shapes, .zoom, .page],
+            [.colors, .zoomButtons, .tools], [.colors, .zoomButtons, .tools, .zoom], [.colors, .zoomButtons, .tools, .zoom, .page]
+        ]
     }
 
     var body: some View {
         ZStack(alignment: .bottom) {
             Color.clear
-            ViewThatFits(in: .horizontal) {
-                capsule(.full)
-                capsule(.colorMenu)
-                capsule(.noZoomButtons)
-                capsule(.shapeMenu)
-                capsule(.toolMenu)
+            Group {
+                switch asker.face {
+                case .tools: tools
+                case .question: QuestionField(asker: asker)
+                case .key: KeyField(asker: asker)
+                case .thinking(let question): ThinkingRow(question: question, asker: asker)
+                case .trouble(let message, let isAboutKey): TroubleRow(message: message, isAboutKey: isAboutKey, asker: asker)
+                }
             }
-            .glassEffect(.regular.interactive(), in: .capsule)
+            .transition(.opacity)
+            .background { IceSlab(outline: RoundedRectangle(cornerRadius: ControlsStrip.capsuleHeight / 2, style: .continuous)) }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { reader.capsuleFrame = $0 }
-            .padding(.bottom, 12)
+            .padding(.bottom, ControlsStrip.gap)
         }
         .coordinateSpace(.named(Self.space))
         .onHover { reader.hoveringControls = $0 }
         .animation(.snappy(duration: 0.3), value: reader.tool)
+        .animation(.snappy(duration: 0.3), value: asker.face)
     }
 
-    private func capsule(_ density: Density) -> some View {
+    private var tools: some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach(Folds.steps, id: \.rawValue) { capsule($0) }
+        }
+    }
+
+    private func capsule(_ folded: Folds) -> some View {
         HStack(spacing: 2) {
-            CapsuleButton(symbol: "chevron.backward", label: "Close") { reader.perform(.close) }
+            if reader.isSplit {
+                CapsuleButton(symbol: "xmark", label: "Close This PDF") { reader.perform(.close) }
+            } else {
+                CapsuleButton(symbol: "chevron.backward", label: "Close") { reader.perform(.close) }
+            }
             separator
 
-            Text("\(reader.pageIndex + 1) / \(max(reader.pageCount, 1))")
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 8)
-                .accessibilityLabel("Page \(reader.pageIndex + 1) of \(max(reader.pageCount, 1))")
-
-            separator
-            if density < .noZoomButtons {
+            if !folded.contains(.page) {
+                Text("\(reader.pageIndex + 1) / \(max(reader.pageCount, 1))")
+                    .monospacedDigit()
+                    .foregroundStyle(IceInk.secondary)
+                    .padding(.horizontal, 8)
+                    .accessibilityLabel("Page \(reader.pageIndex + 1) of \(max(reader.pageCount, 1))")
+                separator
+            }
+            if !folded.contains(.zoomButtons) {
                 CapsuleButton(symbol: "minus.magnifyingglass", label: "Zoom Out") { reader.perform(.zoomOut) }
             }
-            Button { reader.perform(.zoomToFit) } label: {
-                Text("\(Int((reader.scale * 100).rounded()))%")
-                    .monospacedDigit()
-                    .frame(minWidth: 52, minHeight: 40)
-                    .contentShape(Capsule())
+            if !folded.contains(.zoom) {
+                Button { reader.perform(.zoomToFit) } label: {
+                    Text("\(Int((reader.scale * 100).rounded()))%")
+                        .monospacedDigit()
+                        .frame(minWidth: 52, minHeight: 40)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(PressStyle())
+                .hoverEffect(.highlight)
+                .accessibilityLabel("Zoom to Fit")
+                .help("Zoom to Fit")
             }
-            .buttonStyle(PressStyle())
-            .hoverEffect(.highlight)
-            .accessibilityLabel("Zoom to Fit")
-            .help("Zoom to Fit")
-            if density < .noZoomButtons {
+            if !folded.contains(.zoomButtons) {
                 CapsuleButton(symbol: "plus.magnifyingglass", label: "Zoom In") { reader.perform(.zoomIn) }
             }
 
-            separator
-            tools(density)
+            if !folded.contains(.zoom) { separator }
+            tools(folded)
             if reader.tool.usesColor {
                 CapsuleButton(symbol: "arrow.uturn.backward", label: "Undo", enabled: reader.canUndo) { reader.perform(.undo) }
                     .transition(.opacity.combined(with: .scale(scale: 0.85)))
                 separator
-                colors(density)
+                colors(folded)
             }
 
             separator
+            CapsuleButton(symbol: "snowflake", label: "Ask About This PDF") { reader.perform(.ask) }
             exportMenu
+            if !reader.isSplit {
+                CapsuleButton(symbol: "rectangle.split.2x1", label: "Open a PDF Beside This One") { reader.perform(.openBeside) }
+            }
         }
         .font(.system(size: 15, weight: .medium))
+        .foregroundStyle(IceInk.primary)
+        .tint(IceInk.primary)
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
         .fixedSize()
     }
 
     private var separator: some View {
-        Divider()
-            .frame(height: 22)
+        Rectangle()
+            .fill(IceInk.primary.opacity(0.16))
+            .frame(width: 1, height: 22)
             .padding(.horizontal, 5)
     }
 
     // MARK: Tools
 
     @ViewBuilder
-    private func tools(_ density: Density) -> some View {
-        if density >= .toolMenu {
+    private func tools(_ folded: Folds) -> some View {
+        if folded.contains(.tools) {
             Menu {
                 toolToggle(.select, "Select Text", "character.cursor.ibeam")
                 toolToggle(.highlight, "Highlight", "highlighter")
@@ -118,7 +150,7 @@ struct ControlCapsule: View {
                 }
                 .transition(.opacity.combined(with: .scale(scale: 0.85)))
             }
-            if density >= .shapeMenu {
+            if folded.contains(.shapes) {
                 Menu { shapeToggles } label: {
                     CapsuleIcon(symbol: reader.shape.symbol, isOn: reader.tool == .shape)
                 }
@@ -171,10 +203,10 @@ struct ControlCapsule: View {
     // MARK: Colours
 
     @ViewBuilder
-    private func colors(_ density: Density) -> some View {
+    private func colors(_ folded: Folds) -> some View {
         if reader.tool.inks {
-            inkColors(density)
-        } else if density >= .colorMenu {
+            inkColors(folded)
+        } else if folded.contains(.colors) {
             Menu {
                 ForEach(MarkupColor.allCases) { color in
                     Toggle(isOn: Binding(get: { reader.color == color }, set: { _ in reader.perform(.color(color)) })) {
@@ -202,9 +234,9 @@ struct ControlCapsule: View {
 
     /// The pen's four colours. With the eraser out, picking one goes back to the pen.
     @ViewBuilder
-    private func inkColors(_ density: Density) -> some View {
+    private func inkColors(_ folded: Folds) -> some View {
         let selected = reader.tool == .pen ? reader.ink : nil
-        if density >= .colorMenu {
+        if folded.contains(.colors) {
             Menu {
                 ForEach(InkColor.allCases) { color in
                     Toggle(isOn: Binding(get: { selected == color }, set: { _ in reader.perform(.ink(color)) })) {
@@ -234,10 +266,10 @@ struct ControlCapsule: View {
         Circle()
             .fill(Color(uiColor: color))
             .frame(width: 20, height: 20)
-            // Dark ink needs a light edge to stand out on dark glass.
-            .overlay { Circle().strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.5) }
+            // Dark ink needs a light edge to stand out on dark ice.
+            .overlay { Circle().strokeBorder(IceInk.primary.opacity(0.18), lineWidth: 0.5) }
             .padding(3)
-            .overlay { Circle().strokeBorder(Color.primary.opacity(selected ? 0.55 : 0), lineWidth: 1.5) }
+            .overlay { Circle().strokeBorder(IceInk.primary.opacity(selected ? 0.55 : 0), lineWidth: 1.5) }
             .frame(width: 32, height: 40)
             .contentShape(Capsule())
             .hoverEffect(.highlight)
@@ -256,12 +288,12 @@ struct ControlCapsule: View {
             CapsuleIcon(symbol: "square.and.arrow.up")
         }
         .menuOrder(.fixed)
-        .tint(.primary)
         .accessibilityLabel("Export")
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { reader.exportFrame = $0 }
     }
 }
 
-/// An icon button that sits inside the glass capsule: no glass of its own, a soft fill when pressed or on.
+/// An icon button that sits on the ice: no shape of its own, a lighter patch when pressed or on.
 private struct CapsuleButton: View {
     let symbol: String
     let label: String
@@ -290,13 +322,11 @@ private struct CapsuleIcon: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: compact ? 15 : 17, weight: .medium))
+            .font(.system(size: compact ? 15 : 17, weight: isOn ? .semibold : .medium))
             .frame(width: compact ? 34 : 40, height: 40)
-            .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+            .foregroundStyle(IceInk.primary)
             .opacity(isEnabled ? 1 : 0.3)
-            .background {
-                Capsule().fill(isOn ? AnyShapeStyle(.tint.opacity(0.18)) : AnyShapeStyle(.clear))
-            }
+            .background { Capsule().fill(.white.opacity(!isOn ? 0 : Ice.shared.isDark ? 0.2 : 0.55)) }
             .contentShape(Capsule())
             .hoverEffect(.highlight)
     }
@@ -307,7 +337,7 @@ private struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background {
-                Capsule().fill(.primary.opacity(configuration.isPressed ? 0.1 : 0))
+                Capsule().fill(.white.opacity(!configuration.isPressed ? 0 : Ice.shared.isDark ? 0.14 : 0.4))
             }
             .scaleEffect(configuration.isPressed ? 0.92 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)

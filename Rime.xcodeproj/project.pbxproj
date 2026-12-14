@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		010B69D4BAD160A63B5DBD38 /* StageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 548B9CB41A5BC695F723D2DD /* StageView.swift */; };
 		043A1DD37280B92BFBA3EE6B /* ReaderModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA931337EC004400BDDCF210 /* ReaderModel.swift */; };
+		0AACDD91BACF9011273517BC /* AnswerCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BDA8E5591BC8F4355C28A64 /* AnswerCard.swift */; };
 		11B32692D4A2426FD9907982 /* LibraryViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98DB18326D91AC6E035A28B9 /* LibraryViewController.swift */; };
 		15BD6359BDB44E46CDD0AB35 /* ReaderPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADAB6A66A9BDB3E3055C9C97 /* ReaderPane.swift */; };
 		1F95E071A2022ED15461E591 /* Paper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83C063B576BFC31ECFD0B486 /* Paper.swift */; };
@@ -19,18 +20,26 @@
 		2E44B097E9F7DC88F78FD25F /* NoteEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8C0807B2262F9D43A5495B9 /* NoteEditor.swift */; };
 		33E8F68FB70A53A8FF71BFE3 /* RimePDFView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91443A0EE8E9A62CD6D2A6F4 /* RimePDFView.swift */; };
 		392773DBC8291F388ADACFFF /* Ink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 751576C87246104F5207F10B /* Ink.swift */; };
+		3EB69D4EF0EADBE7D93408E5 /* AskCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56446885624CF109DA60E3C5 /* AskCheck.swift */; };
 		3F42BE83BF3B00FC7AAC4541 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 01263A1036049B0EAD684452 /* Assets.xcassets */; };
 		42374F5D05DE4FD5814B33CE /* AnswerCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BDA8E5591BC8F4355C28A64 /* AnswerCard.swift */; };
+		42AB6E7D1BABB219DBF33AC4 /* IceCut.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25EED0AE72798A24E408BED /* IceCut.swift */; };
 		44C5D5C05C75E23361B4A69F /* FrostView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6778135EA440695C63D6F4E3 /* FrostView.swift */; };
+		532F94CB1666093401A4947E /* AskLayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 219694C6170CC727075C8762 /* AskLayer.swift */; };
 		57AFD6C9066128D873FF5A66 /* RimeDocumentController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDABA0BA5D099B371525FF30 /* RimeDocumentController.swift */; };
+		5D52C9FA9FBFFECC5D2D00FF /* Asker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05B2EB8E567ED44D1148AF9F /* Asker.swift */; };
 		5DDB5BD6264989AE8973F854 /* ReaderDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDD5DAC944C403EC7C209276 /* ReaderDocument.swift */; };
 		6920EF000140071350B79B12 /* FrostView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A97BCACB43F84C6D060A1B0 /* FrostView.swift */; };
 		6C1CBC4D0871E02E64346313 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2BCB1F3571901F7DB348C15 /* SettingsView.swift */; };
+		71267E000508D33177C810E7 /* IceCut.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25EED0AE72798A24E408BED /* IceCut.swift */; };
+		78869E2C283D8F29860586E3 /* FakeGemini.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9E6A747627AC53EED67A5E5 /* FakeGemini.swift */; };
 		7CD8868F6DD193BAA06DC513 /* Gemini.swift in Sources */ = {isa = PBXBuildFile; fileRef = E309D8F1323F4F79B27021CD /* Gemini.swift */; };
 		7FEF88B879B950C89AF887BE /* Asker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05B2EB8E567ED44D1148AF9F /* Asker.swift */; };
 		819052179E9498BA561DFCDF /* ReaderViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D60449B92A335AEA7AE4BE7 /* ReaderViewController.swift */; };
 		824812F960CF0D02AF263593 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 425F5ADA99B4B6EA3F431E47 /* AppDelegate.swift */; };
 		82A525EBD7645075C3214609 /* FrostRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEF3C6FC9CF3325502B7A562 /* FrostRenderer.swift */; };
+		8F61B12D1EF708D4CF6026C3 /* ReaderPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68C8352B8A39F573002A28F2 /* ReaderPane.swift */; };
+		905C1DD749AA099B353C1446 /* FakeGemini.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9E6A747627AC53EED67A5E5 /* FakeGemini.swift */; };
 		93B5CC8015D9BCA2F9DD9E4F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33D07A65643240BC1CAD0AD /* AppDelegate.swift */; };
 		957D96831682963F105F77C2 /* IceWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF6BA03B6CA7B886BC063836 /* IceWindow.swift */; };
 		968FF1B14D6CB2FA9A50362E /* AskCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15C049918F03B0B4C29A0FA4 /* AskCheck.swift */; };
@@ -39,11 +48,15 @@
 		AAAEB872E1DD8D03D49D3EDC /* FreezeFrames.swift in Sources */ = {isa = PBXBuildFile; fileRef = A47CDEAEB50832554DAFC066 /* FreezeFrames.swift */; };
 		ACA47A68226A50254F43958E /* ReaderWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C47A876F6F4FC9DBC644529A /* ReaderWindowController.swift */; };
 		AEA1CBF43EE49B75D0FD0840 /* Shots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DFA721CDE06A47994FBBFC7 /* Shots.swift */; };
+		B01AD7FA3635EC09DFD3F2B2 /* AskControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 560719F57155193801F764A1 /* AskControls.swift */; };
+		B30FEE53AE2BD35412D93192 /* PDFReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE22160A438547C484F0C91E /* PDFReading.swift */; };
 		B36B0AAA61356141D7D6A33A /* StageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F356CB3096941DDA44B219F /* StageView.swift */; };
 		B37291A336BE111921A3ED99 /* FrostRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88EAA6548588395D8B52BFD5 /* FrostRenderer.swift */; };
 		B8F26959BB3810729777AB7E /* PDFReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE22160A438547C484F0C91E /* PDFReading.swift */; };
+		B9300149F60E6DCDDA1E1D5E /* Ice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 564C767044D7599855A37068 /* Ice.swift */; };
 		BA21C3A0A4334E0592E0BA68 /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6E9463A74AD1D894A5CE43C /* Preferences.swift */; };
 		C137905F550C892C110E6484 /* Support.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8EBCCE17EF3AFE5CC8354D6 /* Support.swift */; };
+		C202045D1ADC00188EB1576F /* GeminiKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AE045901B1212BC8180CF83 /* GeminiKey.swift */; };
 		C33763C88D2B90050AE99860 /* AskLayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A61B82FF2C89AEDF70B73091 /* AskLayer.swift */; };
 		C3C251285877DC95A0C8E100 /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F783B927AF33331D5A79C8C /* Preferences.swift */; };
 		C3E558C55826922B7F60985E /* ControlCapsule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2727E2901FE367199986FDA7 /* ControlCapsule.swift */; };
@@ -54,6 +67,7 @@
 		D49C6F438F9048B9BF5DC6C7 /* ReaderDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB60859037AA21C2D001D5A3 /* ReaderDocument.swift */; };
 		E28C3D5086FF607EF4F58362 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DFD07BD1D52270B90ECDCAE /* SettingsView.swift */; };
 		E54CB1BB24E738690B4F3104 /* RimePDFView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A64CD1146CCD45DBAF78B41C /* RimePDFView.swift */; };
+		E69F9E7CB2F9A1DCE7C23D65 /* Gemini.swift in Sources */ = {isa = PBXBuildFile; fileRef = E309D8F1323F4F79B27021CD /* Gemini.swift */; };
 		E9F030A2FAF80B9DA90C0F15 /* AskControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 560719F57155193801F764A1 /* AskControls.swift */; };
 		EF84F2F7E760AE1020FFD5D2 /* FreezeFrames.swift in Sources */ = {isa = PBXBuildFile; fileRef = A47CDEAEB50832554DAFC066 /* FreezeFrames.swift */; };
 		F5CF32891104D8A6958657E5 /* MainMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71FC0D89BCE3B9800F8ADF37 /* MainMenu.swift */; };
@@ -65,6 +79,7 @@
 		0BDA8E5591BC8F4355C28A64 /* AnswerCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnswerCard.swift; sourceTree = "<group>"; };
 		15C049918F03B0B4C29A0FA4 /* AskCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskCheck.swift; sourceTree = "<group>"; };
 		1615F5EB0BD7669EDF025637 /* MainMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainMenu.swift; sourceTree = "<group>"; };
+		219694C6170CC727075C8762 /* AskLayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskLayer.swift; sourceTree = "<group>"; };
 		2727E2901FE367199986FDA7 /* ControlCapsule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlCapsule.swift; sourceTree = "<group>"; };
 		425F5ADA99B4B6EA3F431E47 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		4AE045901B1212BC8180CF83 /* GeminiKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeminiKey.swift; sourceTree = "<group>"; };
@@ -72,9 +87,11 @@
 		4F783B927AF33331D5A79C8C /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preferences.swift; sourceTree = "<group>"; };
 		548B9CB41A5BC695F723D2DD /* StageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StageView.swift; sourceTree = "<group>"; };
 		560719F57155193801F764A1 /* AskControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskControls.swift; sourceTree = "<group>"; };
+		56446885624CF109DA60E3C5 /* AskCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskCheck.swift; sourceTree = "<group>"; };
 		564C767044D7599855A37068 /* Ice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ice.swift; sourceTree = "<group>"; };
 		5DFD07BD1D52270B90ECDCAE /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		6778135EA440695C63D6F4E3 /* FrostView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrostView.swift; sourceTree = "<group>"; };
+		68C8352B8A39F573002A28F2 /* ReaderPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderPane.swift; sourceTree = "<group>"; };
 		6D16B3418D57D363FA96ADE9 /* Export.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Export.swift; sourceTree = "<group>"; };
 		71FC0D89BCE3B9800F8ADF37 /* MainMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainMenu.swift; sourceTree = "<group>"; };
 		751576C87246104F5207F10B /* Ink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ink.swift; sourceTree = "<group>"; };
@@ -96,8 +113,10 @@
 		A8EBCCE17EF3AFE5CC8354D6 /* Support.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Support.swift; sourceTree = "<group>"; };
 		ADAB6A66A9BDB3E3055C9C97 /* ReaderPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderPane.swift; sourceTree = "<group>"; };
 		B5E2D1013D1C30A5EBCDBCDA /* ReaderModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderModel.swift; sourceTree = "<group>"; };
+		B9E6A747627AC53EED67A5E5 /* FakeGemini.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FakeGemini.swift; sourceTree = "<group>"; };
 		BA02E03C39C111912F97FF85 /* ControlCapsule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlCapsule.swift; sourceTree = "<group>"; };
 		BEF3C6FC9CF3325502B7A562 /* FrostRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrostRenderer.swift; sourceTree = "<group>"; };
+		C25EED0AE72798A24E408BED /* IceCut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IceCut.swift; sourceTree = "<group>"; };
 		C33D07A65643240BC1CAD0AD /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		C47A876F6F4FC9DBC644529A /* ReaderWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderWindowController.swift; sourceTree = "<group>"; };
 		C6E9463A74AD1D894A5CE43C /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preferences.swift; sourceTree = "<group>"; };
@@ -121,6 +140,7 @@
 				01263A1036049B0EAD684452 /* Assets.xcassets */,
 				D4CA217E85CDC2416B6A700E /* Info.plist */,
 				203C959152A23E91FC4098C0 /* App */,
+				B071A802A370465F1B4E88E5 /* Ask */,
 				6808829D77102891399DB1FE /* Controls */,
 				898E0295EA1353A05785E276 /* Document */,
 				BB5865079C7ACFA129BED7E7 /* Ice */,
@@ -157,6 +177,7 @@
 				BEF3C6FC9CF3325502B7A562 /* FrostRenderer.swift */,
 				6778135EA440695C63D6F4E3 /* FrostView.swift */,
 				564C767044D7599855A37068 /* Ice.swift */,
+				C25EED0AE72798A24E408BED /* IceCut.swift */,
 			);
 			path = Ice;
 			sourceTree = "<group>";
@@ -166,6 +187,7 @@
 			children = (
 				751576C87246104F5207F10B /* Ink.swift */,
 				CA931337EC004400BDDCF210 /* ReaderModel.swift */,
+				68C8352B8A39F573002A28F2 /* ReaderPane.swift */,
 				8D60449B92A335AEA7AE4BE7 /* ReaderViewController.swift */,
 				A64CD1146CCD45DBAF78B41C /* RimePDFView.swift */,
 				548B9CB41A5BC695F723D2DD /* StageView.swift */,
@@ -267,9 +289,19 @@
 				560719F57155193801F764A1 /* AskControls.swift */,
 				05B2EB8E567ED44D1148AF9F /* Asker.swift */,
 				A61B82FF2C89AEDF70B73091 /* AskLayer.swift */,
+				B9E6A747627AC53EED67A5E5 /* FakeGemini.swift */,
 				E309D8F1323F4F79B27021CD /* Gemini.swift */,
 				4AE045901B1212BC8180CF83 /* GeminiKey.swift */,
 				EE22160A438547C484F0C91E /* PDFReading.swift */,
+			);
+			path = Ask;
+			sourceTree = "<group>";
+		};
+		B071A802A370465F1B4E88E5 /* Ask */ = {
+			isa = PBXGroup;
+			children = (
+				56446885624CF109DA60E3C5 /* AskCheck.swift */,
+				219694C6170CC727075C8762 /* AskLayer.swift */,
 			);
 			path = Ask;
 			sourceTree = "<group>";
@@ -416,12 +448,14 @@
 				C33763C88D2B90050AE99860 /* AskLayer.swift in Sources */,
 				7FEF88B879B950C89AF887BE /* Asker.swift in Sources */,
 				C3E558C55826922B7F60985E /* ControlCapsule.swift in Sources */,
+				78869E2C283D8F29860586E3 /* FakeGemini.swift in Sources */,
 				EF84F2F7E760AE1020FFD5D2 /* FreezeFrames.swift in Sources */,
 				82A525EBD7645075C3214609 /* FrostRenderer.swift in Sources */,
 				44C5D5C05C75E23361B4A69F /* FrostView.swift in Sources */,
 				7CD8868F6DD193BAA06DC513 /* Gemini.swift in Sources */,
 				D08C28F4937E40C7C7A46BF3 /* GeminiKey.swift in Sources */,
 				A68639D8863258A47FCB9662 /* Ice.swift in Sources */,
+				42AB6E7D1BABB219DBF33AC4 /* IceCut.swift in Sources */,
 				957D96831682963F105F77C2 /* IceWindow.swift in Sources */,
 				257B66DBE454BE6AFC4DDF59 /* MainMenu.swift in Sources */,
 				C4D8BD7A86BB207995405C0A /* Markup.swift in Sources */,
@@ -445,21 +479,33 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0AACDD91BACF9011273517BC /* AnswerCard.swift in Sources */,
 				93B5CC8015D9BCA2F9DD9E4F /* AppDelegate.swift in Sources */,
+				3EB69D4EF0EADBE7D93408E5 /* AskCheck.swift in Sources */,
+				B01AD7FA3635EC09DFD3F2B2 /* AskControls.swift in Sources */,
+				532F94CB1666093401A4947E /* AskLayer.swift in Sources */,
+				5D52C9FA9FBFFECC5D2D00FF /* Asker.swift in Sources */,
 				CB0C57E550F6D2FA0DABA165 /* ControlCapsule.swift in Sources */,
 				206110B3227C977418540455 /* Export.swift in Sources */,
+				905C1DD749AA099B353C1446 /* FakeGemini.swift in Sources */,
 				AAAEB872E1DD8D03D49D3EDC /* FreezeFrames.swift in Sources */,
 				B37291A336BE111921A3ED99 /* FrostRenderer.swift in Sources */,
 				6920EF000140071350B79B12 /* FrostView.swift in Sources */,
+				E69F9E7CB2F9A1DCE7C23D65 /* Gemini.swift in Sources */,
+				C202045D1ADC00188EB1576F /* GeminiKey.swift in Sources */,
+				B9300149F60E6DCDDA1E1D5E /* Ice.swift in Sources */,
+				71267E000508D33177C810E7 /* IceCut.swift in Sources */,
 				392773DBC8291F388ADACFFF /* Ink.swift in Sources */,
 				11B32692D4A2426FD9907982 /* LibraryViewController.swift in Sources */,
 				F5CF32891104D8A6958657E5 /* MainMenu.swift in Sources */,
 				2AC73BD052B560FF9808C89A /* Markup.swift in Sources */,
 				9A6CA2408153AD958AD7E341 /* NoteEditor.swift in Sources */,
+				B30FEE53AE2BD35412D93192 /* PDFReading.swift in Sources */,
 				1F95E071A2022ED15461E591 /* Paper.swift in Sources */,
 				C3C251285877DC95A0C8E100 /* Preferences.swift in Sources */,
 				5DDB5BD6264989AE8973F854 /* ReaderDocument.swift in Sources */,
 				043A1DD37280B92BFBA3EE6B /* ReaderModel.swift in Sources */,
+				8F61B12D1EF708D4CF6026C3 /* ReaderPane.swift in Sources */,
 				819052179E9498BA561DFCDF /* ReaderViewController.swift in Sources */,
 				E54CB1BB24E738690B4F3104 /* RimePDFView.swift in Sources */,
 				E28C3D5086FF607EF4F58362 /* SettingsView.swift in Sources */,
@@ -542,14 +588,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Rime/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yorben.Rime;
 				PRODUCT_NAME = Rime;
 				SDKROOT = macosx;
@@ -563,14 +609,14 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = RimePad/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yorben.Rime;
 				PRODUCT_MODULE_NAME = RimePad;
 				PRODUCT_NAME = Rime;
@@ -589,14 +635,14 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = RimePad/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yorben.Rime;
 				PRODUCT_MODULE_NAME = RimePad;
 				PRODUCT_NAME = Rime;
@@ -613,14 +659,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Rime/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yorben.Rime;
 				PRODUCT_NAME = Rime;
 				SDKROOT = macosx;

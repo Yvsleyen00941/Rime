@@ -49,6 +49,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
-        library?.reader?.document.autosave(completionHandler: nil)
+        for pane in library?.reader?.panes ?? [] { pane.document.autosave(completionHandler: nil) }
     }
 }

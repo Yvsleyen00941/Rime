@@ -45,14 +45,22 @@ enum Export {
 
     /// The page at about 216 dpi, like the Mac's export.
     private static func imageData(of page: PDFPage, ink: PKDrawing?, as format: ExportFormat) throws -> Data {
+        let image = picture(of: page, ink: ink, scale: 3)
+        let data = format == .png ? image.pngData() : image.jpegData(compressionQuality: 0.92)
+        guard let data else { throw CocoaError(.fileWriteUnknown) }
+        return data
+    }
+
+    /// The page with its markup and what's written on it, `scale` pixels to the point.
+    static func picture(of page: PDFPage, ink: PKDrawing?, scale: CGFloat) -> UIImage {
         let box = page.bounds(for: .cropBox)
-        var size = CGSize(width: (box.width * 3).rounded(), height: (box.height * 3).rounded())
+        var size = CGSize(width: (box.width * scale).rounded(), height: (box.height * scale).rounded())
         if page.rotation % 180 != 0 { size = CGSize(width: size.height, height: size.width) }
         let thumbnail = page.thumbnail(of: size, for: .cropBox)
         let pixels = UIGraphicsImageRendererFormat()
         pixels.scale = 1
         pixels.opaque = true
-        let image = UIGraphicsImageRenderer(size: size, format: pixels).image { context in
+        return UIGraphicsImageRenderer(size: size, format: pixels).image { context in
             UIColor.white.setFill()
             context.fill(CGRect(origin: .zero, size: size))
             thumbnail.draw(in: CGRect(origin: .zero, size: size))
@@ -60,13 +68,10 @@ enum Export {
             if let ink, !ink.strokes.isEmpty {
                 var strokes: UIImage?
                 UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
-                    strokes = ink.image(from: CGRect(x: 0, y: 0, width: size.width / 3, height: size.height / 3), scale: 3)
+                    strokes = ink.image(from: CGRect(x: 0, y: 0, width: size.width / scale, height: size.height / scale), scale: scale)
                 }
                 strokes?.draw(in: CGRect(origin: .zero, size: size))
             }
         }
-        let data = format == .png ? image.pngData() : image.jpegData(compressionQuality: 0.92)
-        guard let data else { throw CocoaError(.fileWriteUnknown) }
-        return data
     }
 }

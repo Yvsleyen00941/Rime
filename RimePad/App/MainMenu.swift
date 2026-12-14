@@ -9,7 +9,7 @@ enum MainMenu {
 
     static func install() {
         let configuration = UIMainMenuSystem.Configuration()
-        configuration.newScenePreference = .removed   // one PDF at a time
+        configuration.newScenePreference = .removed   // one window, with room for two PDFs
         configuration.documentPreference = .removed
         configuration.printingPreference = .removed
         configuration.findingPreference = .removed
@@ -31,9 +31,10 @@ enum MainMenu {
 
         // File. iPadOS brings its own Open… (⌘O); while a PDF is open, the reader answers it.
         let close = UIKeyCommand(title: "Close", action: #selector(ReaderViewController.closeReader(_:)), input: "w", modifierFlags: .command)
+        let beside = UIKeyCommand(title: "Open Beside…", action: #selector(ReaderViewController.openBeside(_:)), input: "o", modifierFlags: [.command, .alternate])
         let export = UIKeyCommand(title: "Export…", action: #selector(ReaderViewController.exportDocument(_:)), input: "e", modifierFlags: [.command, .shift])
         if builder.menu(for: .close) != nil { builder.remove(menu: .close) }
-        builder.insertChild(UIMenu(options: .displayInline, children: [close]), atStartOfMenu: .file)
+        builder.insertChild(UIMenu(options: .displayInline, children: [beside, close]), atStartOfMenu: .file)
         builder.insertChild(UIMenu(options: .displayInline, children: [export]), atEndOfMenu: .file)
 
         // View
@@ -49,6 +50,9 @@ enum MainMenu {
         builder.insertChild(zoom, atStartOfMenu: .view)
 
         // Tools
+        let ask = UIMenu(options: .displayInline, children: [
+            UIKeyCommand(title: "Ask…", image: UIImage(systemName: "snowflake"), action: #selector(ReaderViewController.askAboutPDF(_:)), input: "k", modifierFlags: .command),
+        ])
         let choose = #selector(ReaderViewController.chooseTool(_:))
         let tools = UIMenu(options: .displayInline, children: [
             UICommand(title: "Select Text", action: choose, propertyList: Tool.select.rawValue),
@@ -63,7 +67,7 @@ enum MainMenu {
         let shapes = UIMenu(options: .displayInline, children: ShapeKind.allCases.map {
             UICommand(title: $0.title, image: UIImage(systemName: $0.symbol), action: #selector(ReaderViewController.chooseShape(_:)), propertyList: $0.rawValue)
         })
-        builder.insertSibling(UIMenu(title: "Tools", identifier: toolsMenu, children: [tools, pen, shapes]), afterMenu: .view)
+        builder.insertSibling(UIMenu(title: "Tools", identifier: toolsMenu, children: [tools, pen, shapes, ask]), afterMenu: .view)
 
         // Go
         let go = UIMenu(title: "Go", identifier: goMenu, children: [

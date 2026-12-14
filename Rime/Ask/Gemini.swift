@@ -1,10 +1,18 @@
 import Foundation
+import os
 
 /// Talks to Google's Gemini API with the reader's own key. Nothing is stored at Google: every request says so,
 /// and carries everything the answer needs.
 enum Gemini {
-    /// Models with a free tier, best first. When one is busy or used up, the next gets the question.
-    static let models = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
+    /// Models with a free tier, quickest first, each with as little thinking as it allows: in a margin, an answer now
+    /// beats a deeper one later. When one is busy, used up or slow to start, the next gets the question too.
+    static let models = [(name: "gemini-3.5-flash-lite", thinking: "minimal"), (name: "gemini-4-hydrogen", thinking: "low"), (name: "gemini-3.8-flash", thinking: "low")]
+    /// How long a model may stay silent before the next one gets the question as well.
+    private static let patience = Duration.seconds(2.5)
+    /// And how long all of them together. Google sometimes accepts a question and then says nothing for minutes.
+    static var limit = Duration.seconds(30)
+    /// Which model answered and how quickly. Never the question, the PDF or the key.
+    private static let log = Logger(subsystem: "com.yorben.Rime", category: "ask")
 
     enum Part {
         case text(String)
@@ -40,7 +48,7 @@ enum Gemini {
 
     static var configuration: URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 60
+        configuration.timeoutIntervalForRequest = 30
         configuration.waitsForConnectivity = false
         return configuration
     }
@@ -60,26 +68,89 @@ enum Gemini {
         }
     }
 
-    /// The answer, in pieces as Gemini writes it.
+    /// The answer, in pieces as Gemini writes it. The first model to write something gives the whole answer.
     static func answer(key: String, instructions: String, parts: [Part]) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
-                var first: Failure?
-                for model in models {
-                    do {
-                        try await stream(model: model, key: key, instructions: instructions, parts: parts) { continuation.yield($0) }
-                        continuation.finish()
-                        return
-                    } catch let failure as Failure where failure.isTemporary {
-                        first = first ?? failure
-                    } catch {
-                        continuation.finish(throwing: error)
-                        return
-                    }
+                do {
+                    try await race(key: key, instructions: instructions, parts: parts) { continuation.yield($0) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
                 }
-                continuation.finish(throwing: first ?? .unavailable)
             }
             continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    /// Remembers which model wrote first.
+    private actor Winner {
+        private(set) var model: Int?
+
+        func claim(_ candidate: Int) -> Bool {
+            if model == nil { model = candidate }
+            return model == candidate
+        }
+    }
+
+    private enum Event {
+        case finished(Int), failed(Int, Error), silent(Int), tooLate
+    }
+
+    private static func race(key: String, instructions: String, parts: [Part], yield: @escaping @Sendable (String) -> Void) async throws {
+        let winner = Winner()
+        try await withThrowingTaskGroup(of: Event.self) { group in
+            defer { group.cancelAll() }
+            var asked = 0, running = 0
+            var first: Failure?
+
+            func askNext() {
+                guard asked < models.count else { return }
+                let index = asked, model = models[index]
+                asked += 1
+                running += 1
+                group.addTask {
+                    do {
+                        try await stream(model: model.name, thinking: model.thinking, key: key, instructions: instructions, parts: parts) { piece in
+                            guard await winner.claim(index) else { throw CancellationError() }
+                            yield(piece)
+                        }
+                        return .finished(index)
+                    } catch {
+                        return .failed(index, error)
+                    }
+                }
+                group.addTask {
+                    try? await Task.sleep(for: patience)
+                    return .silent(index)
+                }
+            }
+
+            askNext()
+            group.addTask {
+                try? await Task.sleep(for: limit)
+                return .tooLate
+            }
+            while let event = try await group.next() {
+                try Task.checkCancellation()
+                let writing = await winner.model
+                switch event {
+                case .finished(let index):
+                    if index == writing { return }
+                case .silent(let index):
+                    if writing == nil, index == asked - 1 { askNext() }
+                case .tooLate:
+                    if writing == nil { throw first ?? .unavailable }
+                case .failed(let index, let error):
+                    running -= 1
+                    if index == writing { throw error }
+                    guard writing == nil else { continue }
+                    guard let failure = error as? Failure, failure.isTemporary else { throw error }
+                    first = first ?? failure
+                    if index == asked - 1 { askNext() }
+                    if running == 0 { throw first ?? failure }
+                }
+            }
         }
     }
 
@@ -87,7 +158,7 @@ enum Gemini {
         var errorDescription: String? { "The answer broke off." }
     }
 
-    private static func stream(model: String, key: String, instructions: String, parts: [Part], yield: (String) -> Void) async throws {
+    private static func stream(model: String, thinking: String, key: String, instructions: String, parts: [Part], yield: (String) async throws -> Void) async throws {
         var request = URLRequest(url: base.appending(path: "interactions").appending(queryItems: [URLQueryItem(name: "alt", value: "sse")]))
         request.httpMethod = "POST"
         request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
@@ -99,9 +170,15 @@ enum Gemini {
             "stream": true,
             "system_instruction": instructions,
             "input": parts.map(\.json),
-            // Quick answers beat deep thought in a margin. The limit counts thinking too, so it's roomy.
-            "generation_config": ["thinking_level": "low", "max_output_tokens": 8192],
+            // The limit counts thinking too, so it's roomy.
+            "generation_config": ["thinking_level": thinking, "max_output_tokens": 8192],
         ] as [String: Any])
+
+        let start = ContinuousClock.now, size = (request.httpBody?.count ?? 0) / 1000
+        func note(_ what: String) {
+            let seconds = (ContinuousClock.now - start) / .seconds(1)
+            log.notice("\(model, privacy: .public): \(what, privacy: .public) after \(seconds, format: .fixed(precision: 2), privacy: .public) s (\(size, privacy: .public) kB sent)")
+        }
 
         var wrote = false
         do {
@@ -120,13 +197,16 @@ enum Gemini {
                 if event["error"] != nil { throw failure(status: 0, body: Data(payload.utf8)) }
                 let text = text(in: event)
                 if !text.isEmpty {
+                    if !wrote { note("first words") }
                     wrote = true
-                    yield(text)
+                    try await yield(text)
                 }
             }
             if !wrote { throw Failure.unavailable }
+            note("done")
         } catch {
             let error = plain(error)
+            note(error is CancellationError ? "stopped" : "failed, \(error.localizedDescription)")
             // Once part of an answer is on screen, starting over with another model would write it twice.
             if wrote, !(error is CancellationError) { throw BrokenOff() }
             throw error
