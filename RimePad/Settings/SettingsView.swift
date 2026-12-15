@@ -62,6 +62,15 @@ struct SettingsView: View {
                 }
 
                 GeminiKeySection()
+
+                // A small, optional way to say thanks. The link goes through yorben.me so it can change without an update.
+                Section {
+                    Link(destination: URL(string: "https://yorben.me/coffee/")!) {
+                        Label("Buy Me a Coffee", systemImage: "cup.and.saucer.fill")
+                    }
+                } footer: {
+                    Text("Rime is free and made by one person. If it helps you study, you can buy me a coffee.")
+                }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

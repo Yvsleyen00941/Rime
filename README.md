@@ -198,7 +198,7 @@ and ⌃⌘E for the eraser.
 brew install --cask Yvsleyen00941/tap/rime
 ```
 
-**Direct Download:** get `Rime-macOS-v1.1.1.zip` from
+**Direct Download:** get `Rime-macOS-v1.1.2.zip` from
 [Releases](https://github.com/Yvsleyen00941/Rime/releases), unzip it and move
 Rime to Applications. Rime isn't notarized, so the first time macOS won't open
 it: go to **System Settings → Privacy & Security** and click **Open Anyway**.

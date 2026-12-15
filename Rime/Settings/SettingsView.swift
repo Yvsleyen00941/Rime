@@ -19,10 +19,36 @@ struct SettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             GeminiKeySection()
+            CoffeeSection()
         }
         .formStyle(.grouped)
         .frame(width: 460)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// A small, optional way to say thanks. The link goes through yorben.me so it can change without an update.
+private struct CoffeeSection: View {
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Section {
+            HStack(spacing: 12) {
+                Image(systemName: "cup.and.saucer.fill")
+                    .font(.system(size: 17))
+                    .foregroundStyle(.orange)
+                    .frame(width: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Rime is free")
+                    Text("Made by one person. If it helps you study, you can buy me a coffee.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                Button("Buy me a coffee") { openURL(URL(string: "https://yorben.me/coffee/")!) }
+            }
+        }
     }
 }
 
